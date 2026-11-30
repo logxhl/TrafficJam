@@ -22,6 +22,19 @@ public class SoundManager : MonoBehaviour {
     public AudioClip sfxButton;
     public AudioClip popupOpen;
 
+    [Header("Gameplay SFX")]
+    [SerializeField] private AudioClip carRun;
+    [SerializeField] private AudioClip carHit;
+    [SerializeField] private AudioClip carPark;
+    [SerializeField] private AudioClip guestEnter;
+    [SerializeField] private AudioClip carFull;
+    [SerializeField] private AudioClip specialCoin;
+    [SerializeField] private AudioClip coneClear;
+    [SerializeField] private AudioClip shuffle;
+    [SerializeField] private AudioClip sort;
+    [SerializeField] private AudioClip slotUnlock;
+    [SerializeField] private AudioClip levelComplete;
+
     [SerializeField] List<AudioClip> bgMusic;
     public void PlayRandomMusic() {
         if (musicSource == null || bgMusic == null || bgMusic.Count == 0) return;
@@ -172,6 +185,18 @@ public class SoundManager : MonoBehaviour {
     public void PlayPopupOpen(float volume = 1f) {
         PlaySFX(popupOpen, volume);
     }
+
+    public void PlayCarRun() => PlaySFX(carRun, 0.4f);
+    public void PlayCarHit() => PlaySFX(carHit, 0.55f);
+    public void PlayCarPark() => PlaySFX(carPark, 0.3f);
+    public void PlayGuestEnter() => PlaySFX(guestEnter, 0.25f);
+    public void PlayCarFull() => PlaySFX(carFull, 0.55f);
+    public void PlaySpecialCoin() => PlaySFX(specialCoin, 0.5f);
+    public void PlayConeClear() => PlaySFX(coneClear, 0.55f);
+    public void PlayShuffle() => PlaySFX(shuffle, 0.65f);
+    public void PlaySort() => PlaySFX(sort, 0.55f);
+    public void PlaySlotUnlock() => PlaySFX(slotUnlock, 0.55f);
+    public void PlayLevelComplete() => PlaySFX(levelComplete, 0.85f);
     public void PlayRandomSFX(List<AudioClip> clips, float volume = 1f) {
         if (clips == null || clips.Count == 0) return;
         AudioClip clip = clips[Random.Range(0, clips.Count)];

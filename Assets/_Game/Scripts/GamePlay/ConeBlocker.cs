@@ -85,6 +85,7 @@ public class ConeBlocker : MonoBehaviour
     void OpenAndVanish()
     {
         _active = false;
+        SoundManager.Instance?.PlayConeClear();
 
         // gỡ chặn
         if (blockCollider != null) blockCollider.enabled = false;

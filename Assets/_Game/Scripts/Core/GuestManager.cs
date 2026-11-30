@@ -248,6 +248,7 @@ public class GuestManager : MonoBehaviour
             g.isHasSpecialCoin = false;
             GameManager.Instance.dataManager.AddCoin(2);
             GameController.Instance.int_TotalCoinsEarnedThisLevel += 2;
+            SoundManager.Instance?.PlaySpecialCoin();
             GameController.Instance.uiController.UpdateCoinCountDisplay(GameManager.Instance.dataManager.Coin);
         }
         else

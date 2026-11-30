@@ -389,6 +389,7 @@ public class CarControl : MonoBehaviour
             spriteColliderSync.ApplyCurrentSpriteShape();
 
             DOTween.Kill(transform);
+            SoundManager.Instance?.PlayCarRun();
             transform.DOMove(parkingSpace_current.trans_anchor.position, 1f)
                 .SetEase(Ease.OutQuad)
                 .OnComplete(() =>
@@ -398,6 +399,7 @@ public class CarControl : MonoBehaviour
                     isMoving = false;
                     isParked = true;   // ⚠️ đặt sau khi PrepareLineForCar để Update() bắt đầu boarding ngay
 
+                    SoundManager.Instance?.PlayCarPark();
                     OnArrivedParking?.Invoke(this);
                     GameController.Instance.uiController.HideUsingVipSlotPanel();
                 });
@@ -412,6 +414,7 @@ public class CarControl : MonoBehaviour
         }
         isMoving = true;
         SetWaitingAtGate(false);
+        SoundManager.Instance?.PlayCarRun();
     }
 
     private void OnTriggerExit2D(Collider2D other)
@@ -444,6 +447,8 @@ public class CarControl : MonoBehaviour
         if (pendingBoundary != null) return;
         if (isBlocked && !HasLeftLot)
         {
+            if (isMoving)
+                SoundManager.Instance?.PlayCarHit();
             isMoving = false;
             // Cập nhật trạng thái bãi xe
             if (parkingSpace_current != null)
@@ -653,6 +658,7 @@ public class CarControl : MonoBehaviour
             isParking = false;
             isMoving = false;
             isParked = true;
+            SoundManager.Instance?.PlayCarPark();
             OnArrivedParking?.Invoke(this);
             return;
         }
@@ -666,12 +672,17 @@ public class CarControl : MonoBehaviour
         int_GuestCount++;
         if (int_GuestCount >= Capacity && !isFulled)
         {
+            SoundManager.Instance?.PlayCarFull();
             //isFulled = true;
             BeginExit(); // tách riêng logic rời bãi cho gọn
             foreach (var g in listSpriteRenderer_GuestsOnCar)
             {
                 g.gameObject.SetActive(false);
             }
+        }
+        else
+        {
+            SoundManager.Instance?.PlayGuestEnter();
         }
     }
 

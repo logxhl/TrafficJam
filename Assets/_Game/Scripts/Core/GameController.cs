@@ -67,10 +67,13 @@ public class GameController : MonoBehaviour
 
     public void OnGameWin()
     {
+        bool playWinSound = !isWin;
         // TODO: logic thắng màn của bạn
         isWin = true;
         // GameManager.Instance.maxAdsManager.ShowInterstitial();
         uiController.ShowWinPanel();
+        if (playWinSound)
+            SoundManager.Instance?.PlayLevelComplete();
     }
 
     public void OnGameLose(bool isOutOfSlots)
@@ -152,7 +155,7 @@ public class GameController : MonoBehaviour
         if (changed > 0)
         {
             Debug.Log("✅ Shuffle thành công — vẫn còn nước đi hợp lệ!");
-            // (tuỳ chọn) chơi hiệu ứng Shuffle
+            SoundManager.Instance?.PlayShuffle();
             uiController.boosterTutorial?.NotifyBoosterUsed(BoosterType.Shuffle);
             uiController.HideShufflePanel();
             uiController.UpdateCoinCountDisplay(GameManager.Instance.dataManager.Coin);
@@ -201,6 +204,7 @@ public class GameController : MonoBehaviour
         // Sort toàn hàng + gom đủ số lượng theo xe đang chờ & không bị block,
         // nếu thiếu thì spawn thêm đúng màu để đủ block
         guestManager.SortEnsureBlocksWaitingUnblockedFull();
+        SoundManager.Instance?.PlaySort();
         uiController.boosterTutorial?.NotifyBoosterUsed(BoosterType.Sort);
         uiController.HideSortPanel();
         GameManager.Instance.dataManager.MinusSort();
@@ -302,6 +306,7 @@ public class GameController : MonoBehaviour
                     pk.isOccupied = false;
                     pk.isLocked = false;
                     parkingLotManager.listParkingSpaces_current.Add(pk);
+                    SoundManager.Instance?.PlaySlotUnlock();
                     break;
                 }
             }
@@ -330,6 +335,7 @@ public class GameController : MonoBehaviour
                 pk.isOccupied = false;
                 pk.isLocked = false;
                 parkingLotManager.listParkingSpaces_current.Add(pk);
+                SoundManager.Instance?.PlaySlotUnlock();
                 // GameManager.Instance.maxAdsManager.ResetOnUserEarnedReward();
                 break;
             }
