@@ -682,6 +682,63 @@ MonoBehaviour:
   m_OnValueChanged:
     m_PersistentCalls:
       m_Calls: []
+--- !u!1001 &2005456859
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1325131076309819938, guid: 42808797188634add960916fb8983f8f, type: 3}
+      propertyPath: m_Name
+      value: SoundManager
+      objectReference: {fileID: 0}
+    - target: {fileID: 8314041368526840946, guid: 42808797188634add960916fb8983f8f, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8314041368526840946, guid: 42808797188634add960916fb8983f8f, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8314041368526840946, guid: 42808797188634add960916fb8983f8f, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8314041368526840946, guid: 42808797188634add960916fb8983f8f, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8314041368526840946, guid: 42808797188634add960916fb8983f8f, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8314041368526840946, guid: 42808797188634add960916fb8983f8f, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8314041368526840946, guid: 42808797188634add960916fb8983f8f, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8314041368526840946, guid: 42808797188634add960916fb8983f8f, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8314041368526840946, guid: 42808797188634add960916fb8983f8f, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8314041368526840946, guid: 42808797188634add960916fb8983f8f, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 42808797188634add960916fb8983f8f, type: 3}
 --- !u!1 &2029936733
 GameObject:
   m_ObjectHideFlags: 0
@@ -929,6 +986,12 @@ MonoBehaviour:
     int_ShuffleCount: 0
     int_SortCount: 0
     int_VipSlotCount: 0
+    isShuffleUnlocked: 0
+    isSortUnlocked: 0
+    isVipSlotUnlocked: 0
+    isShuffleTutorialDone: 0
+    isSortTutorialDone: 0
+    isVipSlotTutorialDone: 0
   gameSave_BackUp:
     isFirstLaunch: 1
     playerName: You
@@ -942,6 +1005,12 @@ MonoBehaviour:
     int_ShuffleCount: 0
     int_SortCount: 0
     int_VipSlotCount: 0
+    isShuffleUnlocked: 0
+    isSortUnlocked: 0
+    isVipSlotUnlocked: 0
+    isShuffleTutorialDone: 0
+    isSortTutorialDone: 0
+    isVipSlotTutorialDone: 0
 --- !u!4 &4584409673775779979
 Transform:
   m_ObjectHideFlags: 0
@@ -1015,19 +1084,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 93915df8e0029a24b853a5382db4b816, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  showBannerOnStart: 1
-  bannerPosition: 7
-  enableAppOpen: 1
-  showAppOpenOnLaunch: 1
-  showAppOpenOnResume: 1
-  appOpenResumeDelayMs: 150
-  trans_GameplayUIBottomRoot: {fileID: 0}
-  _bannerHeight: 0
-  _originalUIPos: {x: 0, y: 0}
-  _bannerAdjusted: 0
-  _isBannerVisible: 0
-  _rewardGrantedThisAd: 0
-  <IsShowingAd>k__BackingField: 0
 --- !u!1 &6839511957578503894
 GameObject:
   m_ObjectHideFlags: 0
@@ -1071,10 +1127,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 18c2b8816f35706418ee27c38816ce5f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _isShowingAd: 0
-  showOnLaunch: 0
-  showOnResume: 1
-  resumeDelaySeconds: 0.15
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -1084,3 +1136,4 @@ SceneRoots:
   - {fileID: 131746551}
   - {fileID: 1014883562}
   - {fileID: 2104756991}
+  - {fileID: 2005456859}

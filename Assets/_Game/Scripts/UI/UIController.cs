@@ -73,6 +73,40 @@ public class UIController : MonoBehaviour
     [Header("---- Runtime ----")]
     bool isReviveShown = false;
     private readonly Queue<BoosterType> _pendingUnlockPopups = new Queue<BoosterType>();
+    private readonly List<UnityEngine.UI.Button> _soundButtons = new List<UnityEngine.UI.Button>();
+
+    private void OnEnable()
+    {
+        foreach (var root in gameObject.scene.GetRootGameObjects())
+            _soundButtons.AddRange(root.GetComponentsInChildren<UnityEngine.UI.Button>(true));
+
+        foreach (var button in _soundButtons)
+            button.onClick.AddListener(PlayButtonSound);
+    }
+
+    private void OnDisable()
+    {
+        foreach (var button in _soundButtons)
+        {
+            if (button != null)
+                button.onClick.RemoveListener(PlayButtonSound);
+        }
+        _soundButtons.Clear();
+    }
+
+    private void PlayButtonSound()
+    {
+        if (SoundManager.Instance != null)
+            SoundManager.Instance.PlayButtonClick();
+    }
+
+    internal static void OpenPopup(GameObject popup)
+    {
+        bool wasVisible = popup.activeInHierarchy;
+        popup.SetActive(true);
+        if (!wasVisible && popup.activeInHierarchy && SoundManager.Instance != null)
+            SoundManager.Instance.PlayPopupOpen();
+    }
 
     public void HandleAwake()
     {
@@ -178,12 +212,12 @@ public class UIController : MonoBehaviour
     public void ShowWinPanel()
     {
         text_TotalEarnings.text = GameController.Instance.int_TotalCoinsEarnedThisLevel.ToString("N0");
-        obj_WinPanel.SetActive(true);
+        OpenPopup(obj_WinPanel);
     }
     public void ShowRevivePanel()
     {
         obj_NotificationPanel.SetActive(false);
-        obj_RevivePanel.SetActive(true);
+        OpenPopup(obj_RevivePanel);
     }
     public void HideRevivePanel()
     {
@@ -192,14 +226,14 @@ public class UIController : MonoBehaviour
     public void ShowLosePanel()
     {
         obj_RevivePanel.SetActive(false);
-        obj_LosePanel.SetActive(true);
+        OpenPopup(obj_LosePanel);
     }
 
     //In GamePlay Panel
     public void ShowSettingsPanel()
     {
         Time.timeScale = 0f;
-        obj_SettingsPanel.SetActive(true);
+        OpenPopup(obj_SettingsPanel);
     }
     public void HideSettingsPanel()
     {
@@ -209,7 +243,7 @@ public class UIController : MonoBehaviour
     public void ShowReplayPanel()
     {
         Time.timeScale = 0f;
-        obj_ReplayPanel.SetActive(true);
+        OpenPopup(obj_ReplayPanel);
     }
 
     private bool TryNotifyIfBoosterLocked(BoosterType type)
@@ -223,7 +257,7 @@ public class UIController : MonoBehaviour
         if (obj_NotificationPanel != null)
         {
             obj_NotificationPanel.SetActive(false);
-            obj_NotificationPanel.SetActive(true);
+            OpenPopup(obj_NotificationPanel);
         }
         return true;
     }
@@ -292,7 +326,7 @@ public class UIController : MonoBehaviour
                 break;
         }
 
-        obj_BoosterUnlockPopup.SetActive(true);
+        OpenPopup(obj_BoosterUnlockPopup);
     }
 
     public void HideBoosterUnlockPopup()
@@ -318,11 +352,11 @@ public class UIController : MonoBehaviour
         if (GameManager.Instance.dataManager.ShuffleCount > 0)
         {
             text_ShuffleCountInPanel.text = GameManager.Instance.dataManager.ShuffleCount.ToString("N0");
-            obj_ShufflePanel.SetActive(true);
+            OpenPopup(obj_ShufflePanel);
             boosterTutorial?.NotifyBoosterPanelOpened(BoosterType.Shuffle);
             return;
         }
-        obj_BuyShufflePanel.SetActive(true);
+        OpenPopup(obj_BuyShufflePanel);
     }
     public void HideShufflePanel()
     {
@@ -340,11 +374,11 @@ public class UIController : MonoBehaviour
         if (GameManager.Instance.dataManager.SortCount > 0)
         {
             text_SortCountInPanel.text = GameManager.Instance.dataManager.SortCount.ToString("N0");
-            obj_SortPanel.SetActive(true);
+            OpenPopup(obj_SortPanel);
             boosterTutorial?.NotifyBoosterPanelOpened(BoosterType.Sort);
             return;
         }
-        obj_BuySortPanel.SetActive(true);
+        OpenPopup(obj_BuySortPanel);
     }
     public void HideSortPanel()
     {
@@ -362,11 +396,11 @@ public class UIController : MonoBehaviour
         if (GameManager.Instance.dataManager.VipSlotCount > 0)
         {
             text_VipSlotCountInPanel.text = GameManager.Instance.dataManager.VipSlotCount.ToString("N0");
-            obj_VipSlotPanel.SetActive(true);
+            OpenPopup(obj_VipSlotPanel);
             boosterTutorial?.NotifyBoosterPanelOpened(BoosterType.VipSlot);
             return;
         }
-        obj_BuyVipSlotPanel.SetActive(true);
+        OpenPopup(obj_BuyVipSlotPanel);
     }
     public void HideVipSlotPanel()
     {
@@ -391,7 +425,7 @@ public class UIController : MonoBehaviour
     public void ShowSlotExtraPanel()
     {
         Time.timeScale = 0f;
-        obj_SlotExtraPanel.SetActive(true);
+        OpenPopup(obj_SlotExtraPanel);
     }
 
     public void HideSlotExtraPanel()
@@ -403,7 +437,7 @@ public class UIController : MonoBehaviour
     public void ShowWarningNotification()
     {
         txt_Notification.text = "only one spot left";
-        obj_NotificationPanel.SetActive(true);
+        OpenPopup(obj_NotificationPanel);
     }
 
     public void ActiveSpecialCoinsCollectedUI(Transform trans_ParkingCanvas = null, Vector2? anchoredStart = null)

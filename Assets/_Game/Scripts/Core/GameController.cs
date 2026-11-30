@@ -35,6 +35,9 @@ public class GameController : MonoBehaviour
 
     private IEnumerator Start()
     {
+        if (SoundManager.Instance != null)
+            SoundManager.Instance.PlayRandomMusic();
+
         uiController.HandleStart();
 
         yield return StartCoroutine(runtimeLevelBuilder.HandleStart());
@@ -98,7 +101,7 @@ public class GameController : MonoBehaviour
         uiController.animationSequencerController_Notification.OnFinishedEvent.AddListener(once);
         uiController.txt_Notification.text = "out of slots";
         uiController.obj_NotificationPanel.SetActive(false);
-        uiController.obj_NotificationPanel.SetActive(true);
+        UIController.OpenPopup(uiController.obj_NotificationPanel);
     }
 
     public void ReplayLevel()
@@ -238,7 +241,7 @@ public class GameController : MonoBehaviour
     {
         uiController.boosterTutorial?.NotifyBoosterUsed(BoosterType.VipSlot);
         uiController.HideVipSlotPanel();
-        uiController.obj_UsingVipSlotPanel.SetActive(true);
+        UIController.OpenPopup(uiController.obj_UsingVipSlotPanel);
         isUseVipSlot = true;
         parkingLotManager.listParkingSpaces_All[0].gameObject.SetActive(true);
         parkingLotManager.listParkingSpaces_current.Add(parkingLotManager.listParkingSpaces_All[0]);

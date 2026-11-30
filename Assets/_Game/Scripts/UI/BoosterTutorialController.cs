@@ -203,7 +203,7 @@ public class BoosterTutorialController : MonoBehaviour
         if (introPanel != null)
         {
             Time.timeScale = 0f;
-            introPanel.SetActive(true);
+            UIController.OpenPopup(introPanel);
         }
         else
         {
