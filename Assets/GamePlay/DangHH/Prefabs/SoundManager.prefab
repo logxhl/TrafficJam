@@ -55,14 +55,14 @@ MonoBehaviour:
   popupOpen: {fileID: 8300000, guid: 10e4d0cf6b386431e95a1c1371b510ab, type: 3}
   carRun: {fileID: 8300000, guid: 7e84d96110afd814bb01f0598c6e4730, type: 3}
   carHit: {fileID: 8300000, guid: e5e704f60460504499c794172df37401, type: 3}
-  carPark: {fileID: 8300000, guid: 47aea205cca9adb45a4482e81522c442, type: 3}
+  carPark: {fileID: 8300000, guid: 46f974503e8ad4306a7d18ba3464eb29, type: 3}
   guestEnter: {fileID: 8300000, guid: 9c2c8f8f8d72a9a429960b016180754f, type: 3}
   carFull: {fileID: 8300000, guid: 3fa216a64d94ec243b05ef8e51a5c04c, type: 3}
   specialCoin: {fileID: 8300000, guid: 27221686005ff5d43baa2d8682915a5a, type: 3}
   coneClear: {fileID: 8300000, guid: dd713c2584fdff34da83557bf4f9ca94, type: 3}
   shuffle: {fileID: 8300000, guid: eec50c48b1992ab48a49efa3226556b7, type: 3}
   sort: {fileID: 8300000, guid: 06aedaa9ffbc2424c9484050cfa323e9, type: 3}
-  slotUnlock: {fileID: 8300000, guid: 2e799847c4bcc3a48b9bbcb9d584f105, type: 3}
+  slotUnlock: {fileID: 8300000, guid: 47aea205cca9adb45a4482e81522c442, type: 3}
   levelComplete: {fileID: 8300000, guid: 3163f6ea1020e0c408d7215fce5c6295, type: 3}
   bgMusic:
   - {fileID: 8300000, guid: 1794f7cd3433047a7b285e01e5585644, type: 3}
