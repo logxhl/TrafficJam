@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using DG.Tweening;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -35,7 +34,7 @@ public class BoosterTutorialController : MonoBehaviour
     [Header("---- Hand Guide & Tooltip ----")]
     public RectTransform rect_Hand;
     public GameObject obj_HintBox;
-    public TextMeshProUGUI text_Hint;
+    public UnityEngine.UI.Text text_Hint;
     [SerializeField] private Vector2 handOffsetUI = new Vector2(20f, -20f);
     [SerializeField] private Vector2 handOffsetConfirmUI = new Vector2(55f, -35f);
     [SerializeField] private Vector2 handOffsetWorldCar = new Vector2(20f, -15f);

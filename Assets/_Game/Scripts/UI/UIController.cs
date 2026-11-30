@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using BrunoMikoski.AnimationSequencer;
 using DG.Tweening;
-using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -15,19 +14,19 @@ public class UIController : MonoBehaviour
     // Notification
     public AnimationSequencerController animationSequencerController_Notification;
     public GameObject obj_NotificationPanel;
-    public TextMeshProUGUI txt_Notification;
+    public UnityEngine.UI.Text txt_Notification;
 
     // Text display
-    public TextMeshProUGUI text_GuestCount;
-    public TextMeshProUGUI text_CoinCount;
-    public TextMeshProUGUI text_LevelIndex;
-    public TextMeshProUGUI text_ShuffleCount;
-    public TextMeshProUGUI text_ShuffleCountInPanel;
-    public TextMeshProUGUI text_SortCount;
-    public TextMeshProUGUI text_SortCountInPanel;
-    public TextMeshProUGUI text_VipSlotCount;
-    public TextMeshProUGUI text_VipSlotCountInPanel;
-    public TextMeshProUGUI text_TotalEarnings;
+    public UnityEngine.UI.Text text_GuestCount;
+    public UnityEngine.UI.Text text_CoinCount;
+    public UnityEngine.UI.Text text_LevelIndex;
+    public UnityEngine.UI.Text text_ShuffleCount;
+    public UnityEngine.UI.Text text_ShuffleCountInPanel;
+    public UnityEngine.UI.Text text_SortCount;
+    public UnityEngine.UI.Text text_SortCountInPanel;
+    public UnityEngine.UI.Text text_VipSlotCount;
+    public UnityEngine.UI.Text text_VipSlotCountInPanel;
+    public UnityEngine.UI.Text text_TotalEarnings;
 
     //In GamePlay Panel
     public GameObject obj_SettingsPanel;
@@ -50,17 +49,17 @@ public class UIController : MonoBehaviour
     public RectTransform rect_SortButton;
     public RectTransform rect_VipSlotButton;
     public GameObject obj_ShuffleLocked;
-    public TextMeshProUGUI text_ShuffleUnlockLevel;
+    public UnityEngine.UI.Text text_ShuffleUnlockLevel;
     public GameObject obj_SortLocked;
-    public TextMeshProUGUI text_SortUnlockLevel;
+    public UnityEngine.UI.Text text_SortUnlockLevel;
     public GameObject obj_VipSlotLocked;
-    public TextMeshProUGUI text_VipSlotUnlockLevel;
+    public UnityEngine.UI.Text text_VipSlotUnlockLevel;
 
     [Header("---- Booster Unlock Popup (Optional) ----")]
     public GameObject obj_BoosterUnlockPopup;
     public Image img_BoosterUnlockIcon;
-    public TextMeshProUGUI text_BoosterUnlockTitle;
-    public TextMeshProUGUI text_BoosterUnlockDesc;
+    public UnityEngine.UI.Text text_BoosterUnlockTitle;
+    public UnityEngine.UI.Text text_BoosterUnlockDesc;
     public Sprite sprite_ShuffleUnlockIcon;
     public Sprite sprite_SortUnlockIcon;
     public Sprite sprite_VipSlotUnlockIcon;
@@ -135,9 +134,9 @@ public class UIController : MonoBehaviour
         int count,
         RectTransform buttonRect,
         GameObject lockObj,
-        TextMeshProUGUI unlockLevelText,
+        UnityEngine.UI.Text unlockLevelText,
         GameObject quantityObj,
-        TextMeshProUGUI countText)
+        UnityEngine.UI.Text countText)
     {
         var dm = GameManager.Instance.dataManager;
         bool unlocked = dm != null && dm.IsBoosterUnlocked(type);

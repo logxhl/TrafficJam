@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using TMPro;
 using DG.Tweening;
 using UnityEngine.Serialization;
 
@@ -11,7 +10,7 @@ public class GarageController : MonoBehaviour
     [Header("----- Gate & UI -----")]
     [SerializeField] private Transform trans_GatePoint4Slot;      // vị trí đứng chờ trước cửa (4 slots)
     [SerializeField] private Transform trans_GatePoint10Slot;      // vị trí đứng chờ trước cửa (10 slots)
-    [SerializeField] private TMP_Text text_CarCount;     // UI hiển thị số xe còn trong gara
+    [SerializeField] private UnityEngine.UI.Text text_CarCount;     // UI hiển thị số xe còn trong gara
     public SpriteRenderer SpriteRenderer_GarageSign;          // biểu tượng gara hiển thị trên mini map
     public GameObject obj_GarageDisplay;               // đối tượng hiển thị gara (có thể ẩn/hiện)
     public Transform trans_RayPoint;          // điểm bắn ray kiểm tra cửa (nếu có)

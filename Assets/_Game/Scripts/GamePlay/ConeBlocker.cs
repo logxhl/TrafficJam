@@ -2,7 +2,6 @@
 
 using System.Collections.Generic;
 using UnityEngine;
-using TMPro;
 using DG.Tweening;
 
 /// <summary>
@@ -19,7 +18,7 @@ public class ConeBlocker : MonoBehaviour
 
     [Header("------ Refs (optional) -----")]
     public SpriteRenderer spriteRenderer_cone; 
-    public TextMeshProUGUI text_CountLabel;          // text hiển thị số trên icon
+    public UnityEngine.UI.Text text_CountLabel;          // text hiển thị số trên icon
     public GameObject gfxRoot;                  // phần hiển thị để tween ẩn/hiện
     public Collider2D blockCollider;            // collider đặc (isTrigger = false) để CHẶN xe
 
