@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using BrunoMikoski.AnimationSequencer;
 using DG.Tweening;
 using TMPro;
@@ -44,15 +45,56 @@ public class UIController : MonoBehaviour
     public GameObject obj_SlotExtraPanel;
     public RectTransform trans_GameplayUIBottomRoot; // Gán UI gốc (chứa các nút Shuffle, Slot, ...)
 
+    [Header("---- Booster Unlock UI (Optional) ----")]
+    public RectTransform rect_ShuffleButton;
+    public RectTransform rect_SortButton;
+    public RectTransform rect_VipSlotButton;
+    public GameObject obj_ShuffleLocked;
+    public TextMeshProUGUI text_ShuffleUnlockLevel;
+    public GameObject obj_SortLocked;
+    public TextMeshProUGUI text_SortUnlockLevel;
+    public GameObject obj_VipSlotLocked;
+    public TextMeshProUGUI text_VipSlotUnlockLevel;
+
+    [Header("---- Booster Unlock Popup (Optional) ----")]
+    public GameObject obj_BoosterUnlockPopup;
+    public Image img_BoosterUnlockIcon;
+    public TextMeshProUGUI text_BoosterUnlockTitle;
+    public TextMeshProUGUI text_BoosterUnlockDesc;
+    public Sprite sprite_ShuffleUnlockIcon;
+    public Sprite sprite_SortUnlockIcon;
+    public Sprite sprite_VipSlotUnlockIcon;
+
     // Gameplay
     public GameObject obj_SpecialCoins;
 
     [Header("---- Runtime ----")]
     bool isReviveShown = false;
+    private readonly Queue<BoosterType> _pendingUnlockPopups = new Queue<BoosterType>();
 
     public void HandleAwake()
     {
         // GameManager.Instance.maxAdsManager.trans_GameplayUIBottomRoot = trans_GameplayUIBottomRoot;
+        ResolveBoosterUIRefs();
+    }
+
+    private void ResolveBoosterUIRefs()
+    {
+        if (trans_GameplayUIBottomRoot == null) return;
+
+        if (rect_ShuffleButton == null)
+            rect_ShuffleButton = trans_GameplayUIBottomRoot.Find("Shuffle") as RectTransform;
+        if (rect_SortButton == null)
+            rect_SortButton = trans_GameplayUIBottomRoot.Find("Sort") as RectTransform;
+        if (rect_VipSlotButton == null)
+            rect_VipSlotButton = trans_GameplayUIBottomRoot.Find("Vip") as RectTransform;
+
+        if (obj_ShuffleLocked == null)
+            obj_ShuffleLocked = trans_GameplayUIBottomRoot.Find("Locked 4")?.gameObject;
+        if (obj_SortLocked == null)
+            obj_SortLocked = trans_GameplayUIBottomRoot.Find("Locked 8")?.gameObject;
+        if (obj_VipSlotLocked == null)
+            obj_VipSlotLocked = trans_GameplayUIBottomRoot.Find("Locked 10")?.gameObject;
     }
 
     public void HandleStart()
@@ -65,28 +107,48 @@ public class UIController : MonoBehaviour
 
     public void UpdateAbilityCountsDisplay()
     {
-        text_ShuffleCount.text = GameManager.Instance.dataManager.ShuffleCount.ToString("N0");
-        text_SortCount.text = GameManager.Instance.dataManager.SortCount.ToString("N0");
-        text_VipSlotCount.text = GameManager.Instance.dataManager.VipSlotCount.ToString("N0");
+        ResolveBoosterUIRefs();
+        var dm = GameManager.Instance.dataManager;
+        UpdateSingleBoosterUI(BoosterType.Shuffle, dm.ShuffleCount, rect_ShuffleButton, obj_ShuffleLocked, text_ShuffleUnlockLevel, obj_QuantityShuffle, text_ShuffleCount);
+        UpdateSingleBoosterUI(BoosterType.Sort, dm.SortCount, rect_SortButton, obj_SortLocked, text_SortUnlockLevel, obj_QuantitySort, text_SortCount);
+        UpdateSingleBoosterUI(BoosterType.VipSlot, dm.VipSlotCount, rect_VipSlotButton, obj_VipSlotLocked, text_VipSlotUnlockLevel, obj_QuantityVipSlot, text_VipSlotCount);
+    }
 
-        if (GameManager.Instance.dataManager.ShuffleCount <= 0)
-            obj_QuantityShuffle.SetActive(false);
-        else
+    private void UpdateSingleBoosterUI(
+        BoosterType type,
+        int count,
+        RectTransform buttonRect,
+        GameObject lockObj,
+        TextMeshProUGUI unlockLevelText,
+        GameObject quantityObj,
+        TextMeshProUGUI countText)
+    {
+        var dm = GameManager.Instance.dataManager;
+        bool unlocked = dm != null && dm.IsBoosterUnlocked(type);
+
+        // Kiểu truyền thống: chưa unlock thì tắt nút booster và bật Locked tương ứng; đã unlock thì ngược lại
+        if (buttonRect != null)
+            buttonRect.gameObject.SetActive(unlocked);
+
+        if (lockObj != null)
+            lockObj.SetActive(!unlocked);
+
+        if (!unlocked)
         {
-            obj_QuantityShuffle.SetActive(true);
+            if (unlockLevelText != null && dm != null)
+                unlockLevelText.text = $"Lv.{dm.GetBoosterUnlockLevel(type)}";
+            if (quantityObj != null)
+                quantityObj.SetActive(false);
+            if (countText != null)
+                countText.text = "0";
+            return;
         }
-        if (GameManager.Instance.dataManager.SortCount <= 0)
-            obj_QuantitySort.SetActive(false);
-        else
-        {
-            obj_QuantitySort.SetActive(true);
-        }
-        if (GameManager.Instance.dataManager.VipSlotCount <= 0)
-            obj_QuantityVipSlot.SetActive(false);
-        else
-        {
-            obj_QuantityVipSlot.SetActive(true);
-        }
+
+        if (countText != null)
+            countText.text = count.ToString("N0");
+
+        if (quantityObj != null)
+            quantityObj.SetActive(count > 0);
     }
     public void UpdateCoinCountDisplay(int count)
     {
@@ -135,9 +197,101 @@ public class UIController : MonoBehaviour
         obj_ReplayPanel.SetActive(true);
     }
 
+    private bool TryNotifyIfBoosterLocked(BoosterType type)
+    {
+        var dm = GameManager.Instance.dataManager;
+        if (dm == null || dm.IsBoosterUnlocked(type)) return false;
+
+        int unlockLevel = dm.GetBoosterUnlockLevel(type);
+        if (txt_Notification != null)
+            txt_Notification.text = $"Unlock at Level {unlockLevel}";
+        if (obj_NotificationPanel != null)
+        {
+            obj_NotificationPanel.SetActive(false);
+            obj_NotificationPanel.SetActive(true);
+        }
+        return true;
+    }
+
+    public void ShowBoosterUnlockQueue(List<BoosterType> newlyUnlocked)
+    {
+        if (newlyUnlocked == null || newlyUnlocked.Count == 0) return;
+        foreach (var b in newlyUnlocked)
+            _pendingUnlockPopups.Enqueue(b);
+
+        if (obj_BoosterUnlockPopup == null)
+        {
+            _pendingUnlockPopups.Clear();
+            return;
+        }
+
+        if (!obj_BoosterUnlockPopup.activeSelf)
+            ShowNextBoosterUnlockPopup();
+    }
+
+    private void ShowNextBoosterUnlockPopup()
+    {
+        if (obj_BoosterUnlockPopup == null || _pendingUnlockPopups.Count == 0)
+        {
+            Time.timeScale = 1f;
+            UpdateAbilityCountsDisplay();
+            return;
+        }
+
+        BoosterType type = _pendingUnlockPopups.Dequeue();
+        Time.timeScale = 0f;
+
+        switch (type)
+        {
+            case BoosterType.Shuffle:
+                if (img_BoosterUnlockIcon != null && sprite_ShuffleUnlockIcon != null)
+                    img_BoosterUnlockIcon.sprite = sprite_ShuffleUnlockIcon;
+                if (text_BoosterUnlockTitle != null)
+                    text_BoosterUnlockTitle.text = "SHUFFLE UNLOCKED!";
+                if (text_BoosterUnlockDesc != null)
+                    text_BoosterUnlockDesc.text = $"Shuffle car colors in the lot.\n+{DataManager.INITIAL_UNLOCK_BOOSTER_GIFT} Free!";
+                break;
+
+            case BoosterType.Sort:
+                if (img_BoosterUnlockIcon != null && sprite_SortUnlockIcon != null)
+                    img_BoosterUnlockIcon.sprite = sprite_SortUnlockIcon;
+                if (text_BoosterUnlockTitle != null)
+                    text_BoosterUnlockTitle.text = "SORT UNLOCKED!";
+                if (text_BoosterUnlockDesc != null)
+                    text_BoosterUnlockDesc.text = $"Sort waiting passengers to match cars.\n+{DataManager.INITIAL_UNLOCK_BOOSTER_GIFT} Free!";
+                break;
+
+            case BoosterType.VipSlot:
+                if (img_BoosterUnlockIcon != null && sprite_VipSlotUnlockIcon != null)
+                    img_BoosterUnlockIcon.sprite = sprite_VipSlotUnlockIcon;
+                if (text_BoosterUnlockTitle != null)
+                    text_BoosterUnlockTitle.text = "VIP SLOT UNLOCKED!";
+                if (text_BoosterUnlockDesc != null)
+                    text_BoosterUnlockDesc.text = $"Move any car to the VIP slot.\n+{DataManager.INITIAL_UNLOCK_BOOSTER_GIFT} Free!";
+                break;
+        }
+
+        obj_BoosterUnlockPopup.SetActive(true);
+    }
+
+    public void HideBoosterUnlockPopup()
+    {
+        if (obj_BoosterUnlockPopup != null)
+            obj_BoosterUnlockPopup.SetActive(false);
+
+        if (_pendingUnlockPopups.Count > 0)
+            ShowNextBoosterUnlockPopup();
+        else
+        {
+            Time.timeScale = 1f;
+            UpdateAbilityCountsDisplay();
+        }
+    }
+
     public void ShowShufflePanel()
     {
         if (!GameController.Instance.isGameStarted || GameController.Instance.isUseVipSlot || GameController.Instance.int_SortingNumberCarInParking > 0) return;
+        if (TryNotifyIfBoosterLocked(BoosterType.Shuffle)) return;
         Time.timeScale = 0f;
         if (GameManager.Instance.dataManager.ShuffleCount > 0)
         {
@@ -156,6 +310,7 @@ public class UIController : MonoBehaviour
     public void ShowSortPanel()
     {
         if (!GameController.Instance.isGameStarted || GameController.Instance.isUseVipSlot || GameController.Instance.int_SortingNumberCarInParking > 0) return;
+        if (TryNotifyIfBoosterLocked(BoosterType.Sort)) return;
         Time.timeScale = 0f;
         if (GameManager.Instance.dataManager.SortCount > 0)
         {
@@ -174,6 +329,7 @@ public class UIController : MonoBehaviour
     public void ShowVipSlotPanel()
     {
         if (!GameController.Instance.isGameStarted || GameController.Instance.isUseVipSlot || GameController.Instance.int_SortingNumberCarInParking > 0) return;
+        if (TryNotifyIfBoosterLocked(BoosterType.VipSlot)) return;
         Time.timeScale = 0f;
         if (GameManager.Instance.dataManager.VipSlotCount > 0)
         {

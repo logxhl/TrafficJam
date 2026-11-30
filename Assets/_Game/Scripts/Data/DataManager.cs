@@ -29,11 +29,21 @@ public class DataManager : MonoBehaviour {
         if (isLoaded == false) {
             if (PlayerPrefs.HasKey("GameSave"))
                 gameSave = JsonUtility.FromJson<GameSave>(PlayerPrefs.GetString("GameSave"));
-            if (gameSave.isNew) {
+            if (gameSave == null || gameSave.isNew) {
                 InitData();
+            } else {
+                MigrateBoosterUnlockFlags();
             }
             isLoaded = true;
         }
+    }
+
+    private void MigrateBoosterUnlockFlags()
+    {
+        if (gameSave == null) return;
+        if (gameSave.int_ShuffleCount > 0) gameSave.isShuffleUnlocked = true;
+        if (gameSave.int_SortCount > 0) gameSave.isSortUnlocked = true;
+        if (gameSave.int_VipSlotCount > 0) gameSave.isVipSlotUnlocked = true;
     }
 
     public void SaveGame() {
@@ -148,7 +158,76 @@ public class DataManager : MonoBehaviour {
         SaveGame();
     }
 
-    // --------- Abilities ---------
+    // --------- Abilities & Unlock Roadmap ---------
+    public const int UNLOCK_SHUFFLE_LEVEL = 4;
+    public const int UNLOCK_SORT_LEVEL = 8;
+    public const int UNLOCK_VIPSLOT_LEVEL = 10;
+    public const int INITIAL_UNLOCK_BOOSTER_GIFT = 2;
+
+    public int CurrentDisplayLevel => Level + 1;
+
+    public int GetBoosterUnlockLevel(BoosterType type)
+    {
+        switch (type)
+        {
+            case BoosterType.Shuffle: return UNLOCK_SHUFFLE_LEVEL;
+            case BoosterType.Sort: return UNLOCK_SORT_LEVEL;
+            case BoosterType.VipSlot: return UNLOCK_VIPSLOT_LEVEL;
+            default: return 1;
+        }
+    }
+
+    public bool IsBoosterUnlocked(BoosterType type)
+    {
+        if (gameSave == null) return false;
+        bool savedFlag = type switch
+        {
+            BoosterType.Shuffle => gameSave.isShuffleUnlocked,
+            BoosterType.Sort => gameSave.isSortUnlocked,
+            BoosterType.VipSlot => gameSave.isVipSlotUnlocked,
+            _ => false
+        };
+        return savedFlag || CurrentDisplayLevel >= GetBoosterUnlockLevel(type);
+    }
+
+    public List<BoosterType> CheckAndGrantNewBoosterUnlocks()
+    {
+        var newlyUnlocked = new List<BoosterType>();
+        if (gameSave == null) return newlyUnlocked;
+
+        int displayLevel = CurrentDisplayLevel;
+        bool changed = false;
+
+        if (displayLevel >= UNLOCK_SHUFFLE_LEVEL && !gameSave.isShuffleUnlocked)
+        {
+            gameSave.isShuffleUnlocked = true;
+            gameSave.int_ShuffleCount += INITIAL_UNLOCK_BOOSTER_GIFT;
+            newlyUnlocked.Add(BoosterType.Shuffle);
+            changed = true;
+        }
+
+        if (displayLevel >= UNLOCK_SORT_LEVEL && !gameSave.isSortUnlocked)
+        {
+            gameSave.isSortUnlocked = true;
+            gameSave.int_SortCount += INITIAL_UNLOCK_BOOSTER_GIFT;
+            newlyUnlocked.Add(BoosterType.Sort);
+            changed = true;
+        }
+
+        if (displayLevel >= UNLOCK_VIPSLOT_LEVEL && !gameSave.isVipSlotUnlocked)
+        {
+            gameSave.isVipSlotUnlocked = true;
+            gameSave.int_VipSlotCount += INITIAL_UNLOCK_BOOSTER_GIFT;
+            newlyUnlocked.Add(BoosterType.VipSlot);
+            changed = true;
+        }
+
+        if (changed)
+            SaveGame();
+
+        return newlyUnlocked;
+    }
+
     public int ShuffleCount   => gameSave?.int_ShuffleCount   ?? 0;
     public int SortCount      => gameSave?.int_SortCount      ?? 0;
     public int VipSlotCount   => gameSave?.int_VipSlotCount   ?? 0;

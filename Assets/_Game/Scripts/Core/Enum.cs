@@ -59,6 +59,16 @@ public enum ToolCarSpecialType
 }
 
 /// <summary>
+/// Loại booster hỗ trợ trong gameplay.
+/// </summary>
+public enum BoosterType
+{
+    Shuffle,
+    Sort,
+    VipSlot
+}
+
+/// <summary>
 /// Hướng kết nối (nếu xe có liên kết hoặc ghép)
 /// </summary>
 public enum ConnectedDirections

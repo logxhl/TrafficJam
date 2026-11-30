@@ -21,6 +21,11 @@ public class GameSave
     public int int_SortCount;
     public int int_VipSlotCount;
 
+    [Header("-----------Booster Unlock data-----------")]
+    public bool isShuffleUnlocked;
+    public bool isSortUnlocked;
+    public bool isVipSlotUnlocked;
+
     public GameSave() {
         isFirstLaunch = true;
         playerName = "You";
@@ -30,8 +35,11 @@ public class GameSave
         best = 1;
         soundVolume = 1;
         musicVolume = 1;
-        int_ShuffleCount = 2;
-        int_SortCount = 2;
-        int_VipSlotCount = 2;
+        int_ShuffleCount = 0;
+        int_SortCount = 0;
+        int_VipSlotCount = 0;
+        isShuffleUnlocked = false;
+        isSortUnlocked = false;
+        isVipSlotUnlocked = false;
     }
 }

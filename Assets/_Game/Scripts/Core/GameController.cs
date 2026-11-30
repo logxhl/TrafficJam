@@ -51,6 +51,16 @@ public class GameController : MonoBehaviour
 
         // Bước 3: chạy GuestManager
         yield return StartCoroutine(guestManager.HandleStart());
+
+        // Bước 4: kiểm tra và cấp thưởng mở khóa booster theo Level
+        var dm = GameManager.Instance != null ? GameManager.Instance.dataManager : null;
+        if (dm != null)
+        {
+            var newlyUnlocked = dm.CheckAndGrantNewBoosterUnlocks();
+            uiController.UpdateAbilityCountsDisplay();
+            if (newlyUnlocked.Count > 0)
+                uiController.ShowBoosterUnlockQueue(newlyUnlocked);
+        }
     }
 
     public void OnGameWin()
