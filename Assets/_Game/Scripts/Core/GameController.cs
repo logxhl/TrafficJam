@@ -58,8 +58,7 @@ public class GameController : MonoBehaviour
         {
             var newlyUnlocked = dm.CheckAndGrantNewBoosterUnlocks();
             uiController.UpdateAbilityCountsDisplay();
-            if (newlyUnlocked.Count > 0)
-                uiController.ShowBoosterUnlockQueue(newlyUnlocked);
+            uiController.ShowBoosterUnlockQueue(newlyUnlocked);
         }
     }
 
@@ -117,6 +116,17 @@ public class GameController : MonoBehaviour
             SceneManager.GetActiveScene().buildIndex);
     }
 
+    public void JumpToDisplayLevel(int displayLevel)
+    {
+        Time.timeScale = 1f;
+        int maxCount = runtimeLevelBuilder != null && runtimeLevelBuilder.level != null
+            ? runtimeLevelBuilder.level.Count
+            : 1;
+        int targetIndex = Mathf.Clamp(displayLevel - 1, 0, Mathf.Max(0, maxCount - 1));
+        DataManager.Ins.SetLevel(targetIndex);
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+
     public void HackCoins()
     {
         GameManager.Instance.dataManager.AddCoin(10000);
@@ -140,6 +150,7 @@ public class GameController : MonoBehaviour
         {
             Debug.Log("✅ Shuffle thành công — vẫn còn nước đi hợp lệ!");
             // (tuỳ chọn) chơi hiệu ứng Shuffle
+            uiController.boosterTutorial?.NotifyBoosterUsed(BoosterType.Shuffle);
             uiController.HideShufflePanel();
             uiController.UpdateCoinCountDisplay(GameManager.Instance.dataManager.Coin);
             GameManager.Instance.dataManager.MinusShuffle();
@@ -187,6 +198,7 @@ public class GameController : MonoBehaviour
         // Sort toàn hàng + gom đủ số lượng theo xe đang chờ & không bị block,
         // nếu thiếu thì spawn thêm đúng màu để đủ block
         guestManager.SortEnsureBlocksWaitingUnblockedFull();
+        uiController.boosterTutorial?.NotifyBoosterUsed(BoosterType.Sort);
         uiController.HideSortPanel();
         GameManager.Instance.dataManager.MinusSort();
         if (GameManager.Instance.dataManager.SortCount > 0)
@@ -224,6 +236,7 @@ public class GameController : MonoBehaviour
     // ----------- Vip Slot -----------
     public void OnUseVipSlot()
     {
+        uiController.boosterTutorial?.NotifyBoosterUsed(BoosterType.VipSlot);
         uiController.HideVipSlotPanel();
         uiController.obj_UsingVipSlotPanel.SetActive(true);
         isUseVipSlot = true;

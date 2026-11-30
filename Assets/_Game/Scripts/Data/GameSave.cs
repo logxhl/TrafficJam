@@ -26,6 +26,11 @@ public class GameSave
     public bool isSortUnlocked;
     public bool isVipSlotUnlocked;
 
+    [Header("-----------Booster Tutorial data-----------")]
+    public bool isShuffleTutorialDone;
+    public bool isSortTutorialDone;
+    public bool isVipSlotTutorialDone;
+
     public GameSave() {
         isFirstLaunch = true;
         playerName = "You";
@@ -41,5 +46,8 @@ public class GameSave
         isShuffleUnlocked = false;
         isSortUnlocked = false;
         isVipSlotUnlocked = false;
+        isShuffleTutorialDone = false;
+        isSortTutorialDone = false;
+        isVipSlotTutorialDone = false;
     }
 }

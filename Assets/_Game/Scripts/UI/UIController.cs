@@ -65,6 +65,9 @@ public class UIController : MonoBehaviour
     public Sprite sprite_SortUnlockIcon;
     public Sprite sprite_VipSlotUnlockIcon;
 
+    [Header("---- Booster Tutorial (Optional) ----")]
+    public BoosterTutorialController boosterTutorial;
+
     // Gameplay
     public GameObject obj_SpecialCoins;
 
@@ -76,6 +79,19 @@ public class UIController : MonoBehaviour
     {
         // GameManager.Instance.maxAdsManager.trans_GameplayUIBottomRoot = trans_GameplayUIBottomRoot;
         ResolveBoosterUIRefs();
+        EnsureBoosterTutorial();
+    }
+
+    private void EnsureBoosterTutorial()
+    {
+        if (boosterTutorial == null)
+        {
+            boosterTutorial = GetComponentInChildren<BoosterTutorialController>(true);
+            if (boosterTutorial == null)
+                boosterTutorial = gameObject.AddComponent<BoosterTutorialController>();
+        }
+        boosterTutorial.uiController = this;
+        boosterTutorial.RefreshAutoRefs();
     }
 
     private void ResolveBoosterUIRefs()
@@ -215,6 +231,12 @@ public class UIController : MonoBehaviour
 
     public void ShowBoosterUnlockQueue(List<BoosterType> newlyUnlocked)
     {
+        if (boosterTutorial != null)
+        {
+            boosterTutorial.EnqueueTutorials(newlyUnlocked);
+            return;
+        }
+
         if (newlyUnlocked == null || newlyUnlocked.Count == 0) return;
         foreach (var b in newlyUnlocked)
             _pendingUnlockPopups.Enqueue(b);
@@ -291,12 +313,14 @@ public class UIController : MonoBehaviour
     public void ShowShufflePanel()
     {
         if (!GameController.Instance.isGameStarted || GameController.Instance.isUseVipSlot || GameController.Instance.int_SortingNumberCarInParking > 0) return;
+        if (boosterTutorial != null && !boosterTutorial.IsBoosterButtonAllowed(BoosterType.Shuffle)) return;
         if (TryNotifyIfBoosterLocked(BoosterType.Shuffle)) return;
         Time.timeScale = 0f;
         if (GameManager.Instance.dataManager.ShuffleCount > 0)
         {
             text_ShuffleCountInPanel.text = GameManager.Instance.dataManager.ShuffleCount.ToString("N0");
             obj_ShufflePanel.SetActive(true);
+            boosterTutorial?.NotifyBoosterPanelOpened(BoosterType.Shuffle);
             return;
         }
         obj_BuyShufflePanel.SetActive(true);
@@ -306,16 +330,19 @@ public class UIController : MonoBehaviour
         Time.timeScale = 1f;
         obj_ShufflePanel.SetActive(false);
         obj_BuyShufflePanel.SetActive(false);
+        boosterTutorial?.NotifyBoosterPanelClosedWithoutUse(BoosterType.Shuffle);
     }
     public void ShowSortPanel()
     {
         if (!GameController.Instance.isGameStarted || GameController.Instance.isUseVipSlot || GameController.Instance.int_SortingNumberCarInParking > 0) return;
+        if (boosterTutorial != null && !boosterTutorial.IsBoosterButtonAllowed(BoosterType.Sort)) return;
         if (TryNotifyIfBoosterLocked(BoosterType.Sort)) return;
         Time.timeScale = 0f;
         if (GameManager.Instance.dataManager.SortCount > 0)
         {
             text_SortCountInPanel.text = GameManager.Instance.dataManager.SortCount.ToString("N0");
             obj_SortPanel.SetActive(true);
+            boosterTutorial?.NotifyBoosterPanelOpened(BoosterType.Sort);
             return;
         }
         obj_BuySortPanel.SetActive(true);
@@ -325,16 +352,19 @@ public class UIController : MonoBehaviour
         Time.timeScale = 1f;
         obj_SortPanel.SetActive(false);
         obj_BuySortPanel.SetActive(false);
+        boosterTutorial?.NotifyBoosterPanelClosedWithoutUse(BoosterType.Sort);
     }
     public void ShowVipSlotPanel()
     {
         if (!GameController.Instance.isGameStarted || GameController.Instance.isUseVipSlot || GameController.Instance.int_SortingNumberCarInParking > 0) return;
+        if (boosterTutorial != null && !boosterTutorial.IsBoosterButtonAllowed(BoosterType.VipSlot)) return;
         if (TryNotifyIfBoosterLocked(BoosterType.VipSlot)) return;
         Time.timeScale = 0f;
         if (GameManager.Instance.dataManager.VipSlotCount > 0)
         {
             text_VipSlotCountInPanel.text = GameManager.Instance.dataManager.VipSlotCount.ToString("N0");
             obj_VipSlotPanel.SetActive(true);
+            boosterTutorial?.NotifyBoosterPanelOpened(BoosterType.VipSlot);
             return;
         }
         obj_BuyVipSlotPanel.SetActive(true);
@@ -344,6 +374,7 @@ public class UIController : MonoBehaviour
         Time.timeScale = 1f;
         obj_VipSlotPanel.SetActive(false);
         obj_BuyVipSlotPanel.SetActive(false);
+        boosterTutorial?.NotifyBoosterPanelClosedWithoutUse(BoosterType.VipSlot);
     }
     public void HideUsingVipSlotPanel()
     {

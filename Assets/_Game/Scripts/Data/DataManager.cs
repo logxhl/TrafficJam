@@ -190,6 +190,30 @@ public class DataManager : MonoBehaviour {
         return savedFlag || CurrentDisplayLevel >= GetBoosterUnlockLevel(type);
     }
 
+    public bool IsBoosterTutorialDone(BoosterType type)
+    {
+        if (gameSave == null) return true;
+        return type switch
+        {
+            BoosterType.Shuffle => gameSave.isShuffleTutorialDone,
+            BoosterType.Sort => gameSave.isSortTutorialDone,
+            BoosterType.VipSlot => gameSave.isVipSlotTutorialDone,
+            _ => true
+        };
+    }
+
+    public void SetBoosterTutorialDone(BoosterType type)
+    {
+        if (gameSave == null) return;
+        switch (type)
+        {
+            case BoosterType.Shuffle: gameSave.isShuffleTutorialDone = true; break;
+            case BoosterType.Sort: gameSave.isSortTutorialDone = true; break;
+            case BoosterType.VipSlot: gameSave.isVipSlotTutorialDone = true; break;
+        }
+        SaveGame();
+    }
+
     public List<BoosterType> CheckAndGrantNewBoosterUnlocks()
     {
         var newlyUnlocked = new List<BoosterType>();

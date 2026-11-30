@@ -359,10 +359,14 @@ public class CarControl : MonoBehaviour
     {
         if (!isCanControl || GameController.Instance.isLose) return; // ✅ thêm dòng này để xe đang chờ ở cửa không nhận click "đi park"
         if (isMoving || isParking || isParked || isFulled || !GameController.Instance.isGameStarted || Time.timeScale <= 0f) return;
+        var tut = GameController.Instance.uiController != null ? GameController.Instance.uiController.boosterTutorial : null;
+        if (tut != null && tut.ShouldBlockCarClicks) return;
         if (GameController.Instance.isUseVipSlot)
         {
             var vipSpace = GameController.Instance.parkingLotManager.listParkingSpaces_All[0];
             if (vipSpace == null || vipSpace.isOccupied) return;
+
+            tut?.NotifyVipCarSelected();
 
             HasLeftLot = true;
             isVipCar = true;
