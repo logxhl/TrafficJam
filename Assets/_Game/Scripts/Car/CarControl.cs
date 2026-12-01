@@ -25,6 +25,10 @@ public class CarControl : MonoBehaviour
     public float float_GateRayCast = 2f;
     public LayerMask carLayer;
 
+    [Header("----- Smoke Effect -----")]
+    [SerializeField] private ParticleSystem smokeParticle;
+    [SerializeField] private float smokeRearOffset = 0.55f;
+
     [Header("----- Boarding Bounce -----")]
     [SerializeField] private Vector3 boardBouncePunch = new Vector3(0.025f, -0.04f, 0f);
     [SerializeField] private float boardBounceDuration = 0.16f;
@@ -60,6 +64,7 @@ public class CarControl : MonoBehaviour
     private HashSet<Collider2D> _selfCols;          // tất cả collider thuộc chiếc xe này
     private Vector3 _baseBodyScale = Vector3.one;
     private Tween _boardBounceTween;
+    private ParticleSystemRenderer _smokeRenderer;
     private Transform BounceTarget => spriteRenderer_CarBody != null ? spriteRenderer_CarBody.transform : transform;
 
     // Sự kiện
@@ -73,6 +78,8 @@ public class CarControl : MonoBehaviour
         v2_EntrancePos = new Vector2(-1000f, -1000f);
         isParking = false;
         _baseBodyScale = BounceTarget.localScale;
+        if (smokeParticle != null)
+            _smokeRenderer = smokeParticle.GetComponent<ParticleSystemRenderer>();
     }
 
     private void OnDisable()
@@ -80,6 +87,8 @@ public class CarControl : MonoBehaviour
         pendingBoundary = null;
         _boardBounceTween?.Kill();
         _boardBounceTween = null;
+        if (smokeParticle != null)
+            smokeParticle.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
     }
 
     public void HandleStart()
@@ -101,7 +110,8 @@ public class CarControl : MonoBehaviour
             ApplyBoundaryRedirect(boundary, pendingBoundaryOutgoing);
 
         CheckBlockByRaycast();
-        
+        UpdateSmokeEffect();
+
         if(!isCanControl || GameController.Instance.isLose) return;
         
         if (isParked)
@@ -764,6 +774,55 @@ public class CarControl : MonoBehaviour
         }
     }
 
+
+    private void UpdateSmokeEffect()
+    {
+        if (smokeParticle == null) return;
+
+        bool isLost = GameController.Instance != null && GameController.Instance.isLose;
+        bool shouldEmit = isCanControl && !isLost && (isMoving || isParking || isFulled);
+
+        if (shouldEmit)
+        {
+            Vector2 moveDir = GetSmokeMoveDirection();
+            if (moveDir != Vector2.zero)
+            {
+                smokeParticle.transform.position = (Vector2)transform.position - moveDir * smokeRearOffset;
+                Vector3 exhaustDir = new Vector3(-moveDir.x, -moveDir.y, 0f);
+                smokeParticle.transform.rotation = Quaternion.LookRotation(exhaustDir, Vector3.back);
+            }
+
+            if (_smokeRenderer != null && spriteRenderer_CarBody != null)
+            {
+                _smokeRenderer.sortingLayerID = spriteRenderer_CarBody.sortingLayerID;
+                _smokeRenderer.sortingOrder = spriteRenderer_CarBody.sortingOrder - 1;
+            }
+
+            if (!smokeParticle.isEmitting)
+                smokeParticle.Play();
+        }
+        else if (smokeParticle.isEmitting)
+        {
+            smokeParticle.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+        }
+    }
+
+    private Vector2 GetSmokeMoveDirection()
+    {
+        if (isFulled && isParked)
+        {
+            Vector2 toEntrance = v2_EntrancePos - (Vector2)transform.position;
+            if (toEntrance.sqrMagnitude > 0.0001f)
+                return toEntrance.normalized;
+        }
+        else if (isParking && parkingSpace_current != null && parkingSpace_current.trans_anchor != null)
+        {
+            Vector2 toAnchor = (Vector2)parkingSpace_current.trans_anchor.position - (Vector2)transform.position;
+            if (toAnchor.sqrMagnitude > 0.0001f)
+                return toAnchor.normalized;
+        }
+        return GetForwardDirection();
+    }
 
     public Vector2 GetForwardDirection() => GetDirectionVector(carInfo != null ? carInfo.directions_Car : Directions.Up);
 
