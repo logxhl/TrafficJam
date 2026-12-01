@@ -67,6 +67,9 @@ public class CarControl : MonoBehaviour
     private readonly List<(ParticleSystem particle, ParticleSystemRenderer renderer, Vector3 localPosition)> _smokeEffects = new();
     private bool _usePrefabSmokePositions;
     private Vector2 _smokeRearLocal;
+    private float _exitReleaseTime;
+    private bool _hasStartedExitMove;
+    public bool IsActivelyExiting => isFulled && _hasStartedExitMove;
     private Transform BounceTarget => spriteRenderer_CarBody != null ? spriteRenderer_CarBody.transform : transform;
 
     // Sự kiện
@@ -150,7 +153,15 @@ public class CarControl : MonoBehaviour
             }
         }
         
-        if (isFulled)
+        if (isFulled && !_hasStartedExitMove && Time.time >= _exitReleaseTime)
+        {
+            var lot = GameController.Instance != null ? GameController.Instance.parkingLotManager : null;
+            if (lot == null || lot.CanStartExiting(this))
+                _hasStartedExitMove = true;
+        }
+
+        bool isReadyToExit = isFulled && _hasStartedExitMove;
+        if (isReadyToExit)
         {
             if (isVipCar)
             {
@@ -163,7 +174,7 @@ public class CarControl : MonoBehaviour
             transform.position = Vector2.MoveTowards(transform.position, v2_EntrancePos, float_MoveSpeed * Time.deltaTime);
         }
         
-        if (((isFulled && isParked) || (isMoving && !isParked && parkingSpace_current != null)) &&
+        if (((isReadyToExit && isParked) || (isMoving && !isParked && parkingSpace_current != null)) &&
             Vector2.Distance(transform.position, v2_EntrancePos) < 0.3f)
         {
             if (isParked)
@@ -194,6 +205,13 @@ public class CarControl : MonoBehaviour
         }
         
         if (!isMoving) return;
+        // Giữ khoảng cách an toàn trên làn thoát Directions.Right để không bao giờ đè lên xe phía trước
+        if (isParked && carInfo.directions_Car == Directions.Right)
+        {
+            var lot = GameController.Instance != null ? GameController.Instance.parkingLotManager : null;
+            if (lot != null && lot.IsBlockedOnExitLane(this))
+                return;
+        }
         // Luôn đảm bảo hình xoay khớp hướng enum (hướng sẽ đổi khi đụng BoundaryNode)
         SetupVisuals();
 
@@ -750,6 +768,9 @@ public class CarControl : MonoBehaviour
             spriteColliderSync.ApplyCurrentSpriteShape();
         }
         // mở cờ rời bãi (slot sẽ được nhả khi xe tới v2_EntrancePos trong Update)
+        _hasStartedExitMove = false;
+        var lot = GameController.Instance != null ? GameController.Instance.parkingLotManager : null;
+        _exitReleaseTime = lot != null ? lot.ReserveNextExitTime() : Time.time;
         
         // ✅ bật cờ rời bãi để Update() MoveTowards(v2_EntrancePos)
         //isFulled = true;
@@ -801,7 +822,8 @@ public class CarControl : MonoBehaviour
         if (_smokeEffects.Count == 0) return;
 
         bool isLost = GameController.Instance != null && GameController.Instance.isLose;
-        bool shouldEmit = isCanControl && !isLost && (isMoving || isParking || isFulled);
+        bool isExiting = isFulled && _hasStartedExitMove;
+        bool shouldEmit = isCanControl && !isLost && (isMoving || isParking || isExiting);
         Vector2 moveDir = shouldEmit ? GetSmokeMoveDirection() : Vector2.zero;
         Vector3 exhaustDir = -(Vector3)moveDir;
         Quaternion smokePositionRotation = Quaternion.identity;

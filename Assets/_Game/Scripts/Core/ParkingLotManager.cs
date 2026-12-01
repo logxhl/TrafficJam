@@ -24,15 +24,86 @@ public class ParkingLotManager : MonoBehaviour
     //private int[,] occupancy;
     private Dictionary<CarControl, Vector2Int> carHeadCells = new();
 
+    [Header("---- Exit Queue ----")]
+    [SerializeField] private float exitInterval = 0.25f;
+    [SerializeField] private float exitMergeLeftClearance = 3.2f;
+    [SerializeField] private float exitMergeRightClearance = 2.6f;
+    [SerializeField] private float exitLaneFollowDistance = 2.6f;
+    private float _nextAllowedExitTime = 0f;
+
     // ==== NEW: Lưu slot mục tiêu của từng xe ====
     private readonly Dictionary<CarControl, ParkingSpace> activeTargets = new();
     
     public IEnumerator HandleStart()
     {
+        _nextAllowedExitTime = 0f;
         //InitializeBoard();
         RegisterCars();
         LoadParkingSpaces();
         yield return null;
+    }
+
+    public float ReserveNextExitTime()
+    {
+        float releaseTime = Mathf.Max(Time.time, _nextAllowedExitTime);
+        _nextAllowedExitTime = releaseTime + Mathf.Max(0f, exitInterval);
+        return releaseTime;
+    }
+
+    /// <summary>
+    /// Kiểm tra cửa v2_EntrancePos của xe có thông thoáng để bắt đầu rời ô đỗ không
+    /// (tránh xe từ ô bên trái chạy ngang qua đè lên xe ô bên phải vừa đi ra).
+    /// </summary>
+    public bool CanStartExiting(CarControl car)
+    {
+        if (car == null) return true;
+        Vector2 entrance = car.v2_EntrancePos;
+
+        foreach (var other in listCarControl_CarInParkingLot)
+        {
+            if (other == null || other == car || !other.gameObject.activeInHierarchy)
+                continue;
+
+            bool otherLeaving = other.isParked && (other.isMoving || other.IsActivelyExiting);
+            if (!otherLeaving) continue;
+
+            Vector2 otherPos = other.transform.position;
+            if (Mathf.Abs(otherPos.y - entrance.y) > 1.8f)
+                continue;
+
+            float dx = otherPos.x - entrance.x;
+            // Nếu xe khác đang ở sát bên trái (sắp chạy ngang qua) hoặc ngay trước cửa bên phải
+            if (dx > -exitMergeLeftClearance && dx < exitMergeRightClearance)
+                return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// Kiểm tra trên làn thoát Directions.Right có xe nào ngay phía trước cần giữ khoảng cách không.
+    /// </summary>
+    public bool IsBlockedOnExitLane(CarControl car)
+    {
+        if (car == null) return false;
+        Vector2 myPos = car.transform.position;
+
+        foreach (var other in listCarControl_CarInParkingLot)
+        {
+            if (other == null || other == car || !other.gameObject.activeInHierarchy)
+                continue;
+
+            bool otherOnExitLane = other.isParked && (other.isMoving || other.IsActivelyExiting);
+            if (!otherOnExitLane) continue;
+
+            Vector2 otherPos = other.transform.position;
+            if (Mathf.Abs(otherPos.y - myPos.y) > 1.2f)
+                continue;
+
+            float dx = otherPos.x - myPos.x;
+            if (dx > 0.01f && dx < exitLaneFollowDistance)
+                return true;
+        }
+        return false;
     }
 
     void LoadParkingSpaces()
