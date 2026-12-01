@@ -694,6 +694,14 @@ PrefabInstance:
       propertyPath: m_Name
       value: SoundManager
       objectReference: {fileID: 0}
+    - target: {fileID: 4495643401972140038, guid: 42808797188634add960916fb8983f8f, type: 3}
+      propertyPath: bgMusic.Array.size
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 4495643401972140038, guid: 42808797188634add960916fb8983f8f, type: 3}
+      propertyPath: 'bgMusic.Array.data[3]'
+      value: 
+      objectReference: {fileID: 8300000, guid: 5850e91bed5da9a4990ac210916dc9a5, type: 3}
     - target: {fileID: 8314041368526840946, guid: 42808797188634add960916fb8983f8f, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0

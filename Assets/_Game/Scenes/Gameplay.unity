@@ -41731,6 +41731,8 @@ MonoBehaviour:
   carLayer:
     serializedVersion: 2
     m_Bits: 0
+  smokeParticle: {fileID: 0}
+  smokeRearOffset: 0.55
   boardBouncePunch: {x: 0.025, y: -0.04, z: 0}
   boardBounceDuration: 0.16
   boardBounceVibrato: 4
@@ -42135,6 +42137,8 @@ MonoBehaviour:
   carLayer:
     serializedVersion: 2
     m_Bits: 0
+  smokeParticle: {fileID: 0}
+  smokeRearOffset: 0.55
   boardBouncePunch: {x: 0.025, y: -0.04, z: 0}
   boardBounceDuration: 0.16
   boardBounceVibrato: 4

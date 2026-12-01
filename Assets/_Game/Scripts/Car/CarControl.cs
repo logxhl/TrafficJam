@@ -64,7 +64,8 @@ public class CarControl : MonoBehaviour
     private HashSet<Collider2D> _selfCols;          // tất cả collider thuộc chiếc xe này
     private Vector3 _baseBodyScale = Vector3.one;
     private Tween _boardBounceTween;
-    private ParticleSystemRenderer _smokeRenderer;
+    private readonly List<(ParticleSystem particle, ParticleSystemRenderer renderer)> _smokeEffects = new();
+    private bool _usePrefabSmokePositions;
     private Transform BounceTarget => spriteRenderer_CarBody != null ? spriteRenderer_CarBody.transform : transform;
 
     // Sự kiện
@@ -78,8 +79,21 @@ public class CarControl : MonoBehaviour
         v2_EntrancePos = new Vector2(-1000f, -1000f);
         isParking = false;
         _baseBodyScale = BounceTarget.localScale;
-        if (smokeParticle != null)
-            _smokeRenderer = smokeParticle.GetComponent<ParticleSystemRenderer>();
+        if (spriteRenderer_CarBody != null)
+        {
+            foreach (Transform child in spriteRenderer_CarBody.transform)
+            {
+                if ((child.name == "CarSmokeEffect" || child.name.StartsWith("CarSmokeEffect (", StringComparison.Ordinal)) &&
+                    child.TryGetComponent<ParticleSystem>(out var particle))
+                {
+                    _smokeEffects.Add((particle, child.GetComponent<ParticleSystemRenderer>()));
+                }
+            }
+        }
+
+        _usePrefabSmokePositions = _smokeEffects.Count > 0;
+        if (!_usePrefabSmokePositions && smokeParticle != null)
+            _smokeEffects.Add((smokeParticle, smokeParticle.GetComponent<ParticleSystemRenderer>()));
     }
 
     private void OnDisable()
@@ -87,8 +101,11 @@ public class CarControl : MonoBehaviour
         pendingBoundary = null;
         _boardBounceTween?.Kill();
         _boardBounceTween = null;
-        if (smokeParticle != null)
-            smokeParticle.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        foreach (var effect in _smokeEffects)
+        {
+            if (effect.particle != null)
+                effect.particle.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
     }
 
     public void HandleStart()
@@ -777,33 +794,41 @@ public class CarControl : MonoBehaviour
 
     private void UpdateSmokeEffect()
     {
-        if (smokeParticle == null) return;
+        if (_smokeEffects.Count == 0) return;
 
         bool isLost = GameController.Instance != null && GameController.Instance.isLose;
         bool shouldEmit = isCanControl && !isLost && (isMoving || isParking || isFulled);
+        Vector2 moveDir = shouldEmit ? GetSmokeMoveDirection() : Vector2.zero;
 
-        if (shouldEmit)
+        foreach (var effect in _smokeEffects)
         {
-            Vector2 moveDir = GetSmokeMoveDirection();
+            var particle = effect.particle;
+            if (particle == null || !particle.gameObject.activeInHierarchy) continue;
+
+            if (!shouldEmit)
+            {
+                if (particle.isPlaying)
+                    particle.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                continue;
+            }
+
             if (moveDir != Vector2.zero)
             {
-                smokeParticle.transform.position = (Vector2)transform.position - moveDir * smokeRearOffset;
+                if (!_usePrefabSmokePositions)
+                    particle.transform.position = (Vector2)transform.position - moveDir * smokeRearOffset;
+
                 Vector3 exhaustDir = new Vector3(-moveDir.x, -moveDir.y, 0f);
-                smokeParticle.transform.rotation = Quaternion.LookRotation(exhaustDir, Vector3.back);
+                particle.transform.rotation = Quaternion.LookRotation(exhaustDir, Vector3.back);
             }
 
-            if (_smokeRenderer != null && spriteRenderer_CarBody != null)
+            if (effect.renderer != null && spriteRenderer_CarBody != null)
             {
-                _smokeRenderer.sortingLayerID = spriteRenderer_CarBody.sortingLayerID;
-                _smokeRenderer.sortingOrder = spriteRenderer_CarBody.sortingOrder - 1;
+                effect.renderer.sortingLayerID = spriteRenderer_CarBody.sortingLayerID;
+                effect.renderer.sortingOrder = spriteRenderer_CarBody.sortingOrder - 1;
             }
 
-            if (!smokeParticle.isEmitting)
-                smokeParticle.Play();
-        }
-        else if (smokeParticle.isEmitting)
-        {
-            smokeParticle.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            if (!particle.isPlaying)
+                particle.Play();
         }
     }
 
