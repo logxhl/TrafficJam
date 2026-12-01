@@ -64,8 +64,9 @@ public class CarControl : MonoBehaviour
     private HashSet<Collider2D> _selfCols;          // tất cả collider thuộc chiếc xe này
     private Vector3 _baseBodyScale = Vector3.one;
     private Tween _boardBounceTween;
-    private readonly List<(ParticleSystem particle, ParticleSystemRenderer renderer)> _smokeEffects = new();
+    private readonly List<(ParticleSystem particle, ParticleSystemRenderer renderer, Vector3 localPosition)> _smokeEffects = new();
     private bool _usePrefabSmokePositions;
+    private Vector2 _smokeRearLocal;
     private Transform BounceTarget => spriteRenderer_CarBody != null ? spriteRenderer_CarBody.transform : transform;
 
     // Sự kiện
@@ -86,14 +87,17 @@ public class CarControl : MonoBehaviour
                 if ((child.name == "CarSmokeEffect" || child.name.StartsWith("CarSmokeEffect (", StringComparison.Ordinal)) &&
                     child.TryGetComponent<ParticleSystem>(out var particle))
                 {
-                    _smokeEffects.Add((particle, child.GetComponent<ParticleSystemRenderer>()));
+                    _smokeEffects.Add((particle, child.GetComponent<ParticleSystemRenderer>(), child.localPosition));
+                    _smokeRearLocal += (Vector2)child.localPosition;
                 }
             }
         }
 
         _usePrefabSmokePositions = _smokeEffects.Count > 0;
-        if (!_usePrefabSmokePositions && smokeParticle != null)
-            _smokeEffects.Add((smokeParticle, smokeParticle.GetComponent<ParticleSystemRenderer>()));
+        if (_usePrefabSmokePositions)
+            _smokeRearLocal /= _smokeEffects.Count;
+        else if (smokeParticle != null)
+            _smokeEffects.Add((smokeParticle, smokeParticle.GetComponent<ParticleSystemRenderer>(), Vector3.zero));
     }
 
     private void OnDisable()
@@ -799,6 +803,14 @@ public class CarControl : MonoBehaviour
         bool isLost = GameController.Instance != null && GameController.Instance.isLose;
         bool shouldEmit = isCanControl && !isLost && (isMoving || isParking || isFulled);
         Vector2 moveDir = shouldEmit ? GetSmokeMoveDirection() : Vector2.zero;
+        Vector3 exhaustDir = -(Vector3)moveDir;
+        Quaternion smokePositionRotation = Quaternion.identity;
+        if (_usePrefabSmokePositions && moveDir != Vector2.zero && _smokeRearLocal.sqrMagnitude > 0.0001f)
+        {
+            Vector2 rearLocal = spriteRenderer_CarBody.transform.InverseTransformVector(exhaustDir);
+            float angle = Vector2.SignedAngle(_smokeRearLocal, rearLocal);
+            smokePositionRotation = Quaternion.AngleAxis(angle, Vector3.forward);
+        }
 
         foreach (var effect in _smokeEffects)
         {
@@ -814,10 +826,11 @@ public class CarControl : MonoBehaviour
 
             if (moveDir != Vector2.zero)
             {
-                if (!_usePrefabSmokePositions)
+                if (_usePrefabSmokePositions)
+                    particle.transform.localPosition = smokePositionRotation * effect.localPosition;
+                else
                     particle.transform.position = (Vector2)transform.position - moveDir * smokeRearOffset;
 
-                Vector3 exhaustDir = new Vector3(-moveDir.x, -moveDir.y, 0f);
                 particle.transform.rotation = Quaternion.LookRotation(exhaustDir, Vector3.back);
             }
 
