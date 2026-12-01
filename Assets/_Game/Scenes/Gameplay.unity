@@ -32976,6 +32976,10 @@ MonoBehaviour:
   - {fileID: 1548290630}
   - {fileID: 560780787}
   - {fileID: 1305070346}
+  exitInterval: 0.3
+  exitMergeLeftClearance: 3.2
+  exitMergeRightClearance: 2.6
+  exitLaneFollowDistance: 2.6
 --- !u!1 &1971066271
 GameObject:
   m_ObjectHideFlags: 0
