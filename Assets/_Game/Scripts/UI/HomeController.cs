@@ -91,11 +91,20 @@ public sealed class HomeController : MonoBehaviour
     [SerializeField] private Sprite toggleOffSprite;
     [SerializeField] private Text languageText;
 
+    public enum PopupAnimStyle
+    {
+        JellyDropSquashStretch,
+        TiltSwingPop,
+        CardFlip3D,
+        SlideUpBounce
+    }
+
     [Header("Popup Animation")]
-    [SerializeField] private float popupOpenDuration = 0.28f;
-    [SerializeField] private float popupCloseDuration = 0.16f;
-    [SerializeField] private float popupStartScale = 0.72f;
-    [SerializeField] private float popupOpenOvershoot = 1.45f;
+    [SerializeField] private PopupAnimStyle popupAnimStyle = PopupAnimStyle.JellyDropSquashStretch;
+    [SerializeField] private float popupOpenDuration = 0.34f;
+    [SerializeField] private float popupCloseDuration = 0.18f;
+    [SerializeField] private bool popupStaggerChildren = true;
+    [SerializeField] private float popupStaggerDelay = 0.035f;
 
     private static readonly string[] SupportedLanguages = { "English", "Tiếng Việt" };
     private static bool dailyPopupShownThisSession;
@@ -105,6 +114,8 @@ public sealed class HomeController : MonoBehaviour
     private Sequence popupSequence;
     private bool isClosingPopup;
     private readonly Dictionary<Image, float> dimmerTargetAlphas = new Dictionary<Image, float>();
+    private readonly Dictionary<RectTransform, Vector2> panelOriginPositions = new Dictionary<RectTransform, Vector2>();
+    private readonly List<RectTransform> activeStaggerTargets = new List<RectTransform>();
     private Rect lastSafeArea;
     private Vector2Int lastScreenSize;
     private bool rewardWasAvailable;
@@ -614,15 +625,39 @@ public sealed class HomeController : MonoBehaviour
         isClosingPopup = true;
 
         ResolvePopupParts(closingPopup, out Image dimmer, out RectTransform panel, out CanvasGroup panelGroup);
-        float closeDur = Mathf.Max(0.05f, popupCloseDuration);
+        float closeDur = Mathf.Max(0.06f, popupCloseDuration);
 
         popupSequence = DOTween.Sequence().SetUpdate(true);
         if (dimmer != null)
             popupSequence.Join(dimmer.DOFade(0f, closeDur).SetEase(Ease.OutQuad));
-        if (panel != null)
-            popupSequence.Join(panel.DOScale(Mathf.Clamp(popupStartScale + 0.1f, 0.5f, 0.95f), closeDur).SetEase(Ease.InBack, 1.1f));
         if (panelGroup != null)
             popupSequence.Join(panelGroup.DOFade(0f, closeDur * 0.85f).SetEase(Ease.OutQuad));
+
+        if (panel != null)
+        {
+            Vector2 originPos = GetPanelOriginPosition(panel);
+            switch (popupAnimStyle)
+            {
+                case PopupAnimStyle.JellyDropSquashStretch:
+                    popupSequence.Join(panel.DOScale(new Vector3(1.05f, 0.92f, 1f), closeDur * 0.28f).SetEase(Ease.OutQuad));
+                    popupSequence.Insert(closeDur * 0.28f, panel.DOScale(0.74f, closeDur * 0.72f).SetEase(Ease.InBack, 1.15f));
+                    popupSequence.Insert(closeDur * 0.28f, panel.DOAnchorPosY(originPos.y - 36f, closeDur * 0.72f).SetEase(Ease.InQuad));
+                    break;
+                case PopupAnimStyle.TiltSwingPop:
+                    popupSequence.Join(panel.DOScale(0.76f, closeDur).SetEase(Ease.InBack, 1.1f));
+                    popupSequence.Join(panel.DOLocalRotate(new Vector3(0f, 0f, 5.5f), closeDur).SetEase(Ease.InQuad));
+                    popupSequence.Join(panel.DOAnchorPosY(originPos.y - 55f, closeDur).SetEase(Ease.InQuad));
+                    break;
+                case PopupAnimStyle.CardFlip3D:
+                    popupSequence.Join(panel.DOScale(0.8f, closeDur).SetEase(Ease.InQuad));
+                    popupSequence.Join(panel.DOLocalRotate(new Vector3(12f, 36f, 0f), closeDur).SetEase(Ease.InQuad));
+                    break;
+                case PopupAnimStyle.SlideUpBounce:
+                    popupSequence.Join(panel.DOAnchorPosY(originPos.y - 220f, closeDur).SetEase(Ease.InBack, 0.9f));
+                    popupSequence.Join(panel.DOScale(new Vector3(0.94f, 1.04f, 1f), closeDur).SetEase(Ease.InQuad));
+                    break;
+            }
+        }
 
         popupSequence.OnComplete(() =>
         {
@@ -642,7 +677,7 @@ public sealed class HomeController : MonoBehaviour
     private void PlayPopupOpenAnimation(GameObject popup)
     {
         ResolvePopupParts(popup, out Image dimmer, out RectTransform panel, out CanvasGroup panelGroup);
-        float openDur = Mathf.Max(0.08f, popupOpenDuration);
+        float openDur = Mathf.Max(0.12f, popupOpenDuration);
 
         popupSequence = DOTween.Sequence().SetUpdate(true);
 
@@ -652,22 +687,133 @@ public sealed class HomeController : MonoBehaviour
             Color c = dimmer.color;
             c.a = 0f;
             dimmer.color = c;
-            popupSequence.Join(dimmer.DOFade(targetAlpha, openDur * 0.85f).SetEase(Ease.OutQuad));
-        }
-
-        if (panel != null)
-        {
-            panel.localScale = Vector3.one * popupStartScale;
-            popupSequence.Join(panel.DOScale(1f, openDur).SetEase(Ease.OutBack, popupOpenOvershoot));
+            popupSequence.Join(dimmer.DOFade(targetAlpha, openDur * 0.72f).SetEase(Ease.OutQuad));
         }
 
         if (panelGroup != null)
         {
             panelGroup.alpha = 0f;
-            popupSequence.Join(panelGroup.DOFade(1f, openDur * 0.55f).SetEase(Ease.OutQuad));
+            popupSequence.Join(panelGroup.DOFade(1f, openDur * 0.42f).SetEase(Ease.OutQuad));
+        }
+
+        if (panel != null)
+        {
+            Vector2 originPos = GetPanelOriginPosition(panel);
+            panel.anchoredPosition = originPos;
+            panel.localRotation = Quaternion.identity;
+            panel.localScale = Vector3.one;
+
+            switch (popupAnimStyle)
+            {
+                case PopupAnimStyle.JellyDropSquashStretch:
+                    panel.anchoredPosition = originPos + new Vector2(0f, 125f);
+                    panel.localScale = new Vector3(0.76f, 1.18f, 1f);
+                    popupSequence.Join(panel.DOAnchorPos(originPos, openDur * 0.52f).SetEase(Ease.OutCubic));
+                    popupSequence.Join(panel.DOScale(new Vector3(1.07f, 0.91f, 1f), openDur * 0.52f).SetEase(Ease.OutQuad));
+                    popupSequence.Insert(openDur * 0.52f, panel.DOScale(new Vector3(0.97f, 1.03f, 1f), openDur * 0.25f).SetEase(Ease.OutQuad));
+                    popupSequence.Insert(openDur * 0.77f, panel.DOScale(Vector3.one, openDur * 0.23f).SetEase(Ease.OutQuad));
+                    break;
+
+                case PopupAnimStyle.TiltSwingPop:
+                    panel.anchoredPosition = originPos + new Vector2(0f, -90f);
+                    panel.localScale = Vector3.one * 0.72f;
+                    panel.localRotation = Quaternion.Euler(0f, 0f, -7.5f);
+                    popupSequence.Join(panel.DOAnchorPos(originPos, openDur * 0.75f).SetEase(Ease.OutBack, 1.35f));
+                    popupSequence.Join(panel.DOScale(Vector3.one, openDur * 0.78f).SetEase(Ease.OutBack, 1.35f));
+                    popupSequence.Join(panel.DOLocalRotate(new Vector3(0f, 0f, 2.4f), openDur * 0.58f).SetEase(Ease.OutCubic));
+                    popupSequence.Insert(openDur * 0.58f, panel.DOLocalRotate(Vector3.zero, openDur * 0.42f).SetEase(Ease.OutQuad));
+                    break;
+
+                case PopupAnimStyle.CardFlip3D:
+                    panel.localScale = Vector3.one * 0.78f;
+                    panel.localRotation = Quaternion.Euler(16f, -48f, 0f);
+                    popupSequence.Join(panel.DOScale(Vector3.one, openDur).SetEase(Ease.OutBack, 1.3f));
+                    popupSequence.Join(panel.DOLocalRotate(Vector3.zero, openDur).SetEase(Ease.OutBack, 1.2f));
+                    break;
+
+                case PopupAnimStyle.SlideUpBounce:
+                    panel.anchoredPosition = originPos + new Vector2(0f, -260f);
+                    panel.localScale = new Vector3(0.94f, 1.06f, 1f);
+                    popupSequence.Join(panel.DOAnchorPos(originPos, openDur).SetEase(Ease.OutBack, 1.15f));
+                    popupSequence.Join(panel.DOScale(Vector3.one, openDur * 0.85f).SetEase(Ease.OutQuad));
+                    break;
+            }
+
+            if (popupStaggerChildren)
+                AddStaggerWaveToSequence(popup, panel, openDur * 0.22f);
         }
 
         popupSequence.OnComplete(() => popupSequence = null);
+    }
+
+    private void AddStaggerWaveToSequence(GameObject popup, RectTransform panel, float startDelay)
+    {
+        activeStaggerTargets.Clear();
+        CollectStaggerTargets(popup, panel, activeStaggerTargets);
+        if (activeStaggerTargets.Count == 0) return;
+
+        float step = Mathf.Max(0.01f, popupStaggerDelay);
+        for (int i = 0; i < activeStaggerTargets.Count; i++)
+        {
+            RectTransform item = activeStaggerTargets[i];
+            if (item == null) continue;
+            item.localScale = Vector3.one * 0.84f;
+            popupSequence.Insert(startDelay + i * step, item.DOScale(Vector3.one, 0.22f).SetEase(Ease.OutBack, 1.5f));
+        }
+    }
+
+    private void CollectStaggerTargets(GameObject popup, RectTransform panel, List<RectTransform> results)
+    {
+        if (popup == rewardsPopup && rewardCards != null && rewardCards.Length > 0)
+        {
+            for (int i = 0; i < rewardCards.Length; i++)
+            {
+                if (rewardCards[i] != null && rewardCards[i].gameObject.activeInHierarchy)
+                    results.Add(rewardCards[i].rectTransform);
+            }
+            if (claimButton != null && claimButton.gameObject.activeInHierarchy)
+                results.Add(claimButton.transform as RectTransform);
+            return;
+        }
+
+        if (popup == settingsPopup)
+        {
+            TryAddStaggerTarget(results, musicToggleTrack != null ? musicToggleTrack.transform.parent as RectTransform : null);
+            TryAddStaggerTarget(results, soundToggleTrack != null ? soundToggleTrack.transform.parent as RectTransform : null);
+            TryAddStaggerTarget(results, languageText != null ? languageText.transform.parent as RectTransform : null);
+            return;
+        }
+
+        if (popup == profilePopup)
+        {
+            if (avatarOptions != null && avatarOptions.activeInHierarchy)
+            {
+                AddActiveChildren(avatarOptions.transform, results);
+                return;
+            }
+            if (frameOptions != null && frameOptions.activeInHierarchy)
+            {
+                AddActiveChildren(frameOptions.transform, results);
+                return;
+            }
+        }
+    }
+
+    private static void TryAddStaggerTarget(List<RectTransform> results, RectTransform rt)
+    {
+        if (rt != null && rt.gameObject.activeInHierarchy && !results.Contains(rt))
+            results.Add(rt);
+    }
+
+    private static void AddActiveChildren(Transform parent, List<RectTransform> results)
+    {
+        if (parent == null) return;
+        for (int i = 0; i < parent.childCount; i++)
+        {
+            RectTransform rt = parent.GetChild(i) as RectTransform;
+            if (rt != null && rt.gameObject.activeInHierarchy)
+                results.Add(rt);
+        }
     }
 
     private void ResetPopupVisualState(GameObject popup)
@@ -681,9 +827,31 @@ public sealed class HomeController : MonoBehaviour
             dimmer.color = c;
         }
         if (panel != null)
+        {
+            if (panelOriginPositions.TryGetValue(panel, out Vector2 originPos))
+                panel.anchoredPosition = originPos;
+            panel.localRotation = Quaternion.identity;
             panel.localScale = Vector3.one;
+        }
         if (panelGroup != null)
             panelGroup.alpha = 1f;
+
+        for (int i = 0; i < activeStaggerTargets.Count; i++)
+        {
+            if (activeStaggerTargets[i] != null)
+                activeStaggerTargets[i].localScale = Vector3.one;
+        }
+        activeStaggerTargets.Clear();
+    }
+
+    private Vector2 GetPanelOriginPosition(RectTransform panel)
+    {
+        if (!panelOriginPositions.TryGetValue(panel, out Vector2 origin))
+        {
+            origin = panel.anchoredPosition;
+            panelOriginPositions[panel] = origin;
+        }
+        return origin;
     }
 
     private void ResolvePopupParts(GameObject popup, out Image dimmer, out RectTransform panel, out CanvasGroup panelGroup, bool createCanvasGroup = true)
