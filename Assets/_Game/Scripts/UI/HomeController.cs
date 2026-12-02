@@ -80,7 +80,17 @@ public sealed class HomeController : MonoBehaviour
     [SerializeField] private GameObject settingsPopup;
     [SerializeField] private Text musicText;
     [SerializeField] private Text soundText;
+    [SerializeField] private Image musicToggleTrack;
+    [SerializeField] private RectTransform musicToggleKnob;
+    [SerializeField] private RectTransform musicToggleIcon;
+    [SerializeField] private Image soundToggleTrack;
+    [SerializeField] private RectTransform soundToggleKnob;
+    [SerializeField] private RectTransform soundToggleIcon;
+    [SerializeField] private Sprite toggleOnSprite;
+    [SerializeField] private Sprite toggleOffSprite;
+    [SerializeField] private Text languageText;
 
+    private static readonly string[] SupportedLanguages = { "English", "Tiếng Việt" };
     private static bool dailyPopupShownThisSession;
 
     private DataManager data;
@@ -428,7 +438,7 @@ public sealed class HomeController : MonoBehaviour
     {
         PlayClick();
         OpenPopup(settingsPopup);
-        RefreshSettings();
+        RefreshSettings(animate: false);
     }
 
     public void ToggleMusic()
@@ -439,7 +449,7 @@ public sealed class HomeController : MonoBehaviour
             SoundManager.Instance.SetMusicVolume(value);
         else
             SaveAudioPreference("Music", value);
-        RefreshSettings();
+        RefreshSettings(animate: true);
     }
 
     public void ToggleSound()
@@ -450,7 +460,17 @@ public sealed class HomeController : MonoBehaviour
             SoundManager.Instance.SetSFXVolume(value);
         else
             SaveAudioPreference("SFX", value);
-        RefreshSettings();
+        RefreshSettings(animate: true);
+    }
+
+    public void CycleLanguage()
+    {
+        PlayClick();
+        int current = Mathf.Clamp(PlayerPrefs.GetInt("Language", 0), 0, SupportedLanguages.Length - 1);
+        int next = (current + 1) % SupportedLanguages.Length;
+        PlayerPrefs.SetInt("Language", next);
+        PlayerPrefs.Save();
+        RefreshSettings(animate: false);
     }
 
     private static void SaveAudioPreference(string key, float value)
@@ -459,10 +479,75 @@ public sealed class HomeController : MonoBehaviour
         PlayerPrefs.Save();
     }
 
-    private void RefreshSettings()
+    private void RefreshSettings(bool animate = false)
     {
-        musicText.text = PlayerPrefs.GetFloat("Music", 1f) > .01f ? "MUSIC   /   ON" : "MUSIC   /   OFF";
-        soundText.text = PlayerPrefs.GetFloat("SFX", 1f) > .01f ? "SOUND   /   ON" : "SOUND   /   OFF";
+        bool musicOn = PlayerPrefs.GetFloat("Music", 1f) > .01f;
+        bool soundOn = PlayerPrefs.GetFloat("SFX", 1f) > .01f;
+
+        if (musicText != null)
+            musicText.text = musicOn ? "MUSIC   /   ON" : "MUSIC   /   OFF";
+        if (soundText != null)
+            soundText.text = soundOn ? "SOUND   /   ON" : "SOUND   /   OFF";
+
+        ApplySettingsToggleVisual(musicToggleTrack, musicToggleKnob, musicToggleIcon, musicOn, animate);
+        ApplySettingsToggleVisual(soundToggleTrack, soundToggleKnob, soundToggleIcon, soundOn, animate);
+
+        if (languageText != null)
+        {
+            int langIndex = Mathf.Clamp(PlayerPrefs.GetInt("Language", 0), 0, SupportedLanguages.Length - 1);
+            languageText.text = SupportedLanguages[langIndex];
+        }
+    }
+
+    private void ApplySettingsToggleVisual(Image track, RectTransform knob, RectTransform icon, bool isOn, bool animate)
+    {
+        if (track != null)
+        {
+            Sprite targetSprite = isOn ? toggleOnSprite : toggleOffSprite;
+            if (targetSprite != null)
+            {
+                track.sprite = targetSprite;
+                track.color = Color.white;
+            }
+        }
+
+        if (knob != null)
+        {
+            knob.DOKill();
+            float targetX = isOn ? 0.74f : 0.26f;
+            float halfW = (knob.anchorMax.x - knob.anchorMin.x) * 0.5f;
+            float minY = knob.anchorMin.y;
+            float maxY = knob.anchorMax.y;
+            if (animate)
+            {
+                float curX = (knob.anchorMin.x + knob.anchorMax.x) * 0.5f;
+                DOTween.To(() => curX, x =>
+                {
+                    curX = x;
+                    knob.anchorMin = new Vector2(x - halfW, minY);
+                    knob.anchorMax = new Vector2(x + halfW, maxY);
+                }, targetX, 0.18f).SetEase(Ease.OutBack).SetUpdate(true).SetTarget(knob);
+            }
+            else
+            {
+                knob.anchorMin = new Vector2(targetX - halfW, minY);
+                knob.anchorMax = new Vector2(targetX + halfW, maxY);
+            }
+        }
+
+        if (icon != null)
+        {
+            float iconX = isOn ? 0.30f : 0.70f;
+            float halfW = (icon.anchorMax.x - icon.anchorMin.x) * 0.5f;
+            icon.anchorMin = new Vector2(iconX - halfW, icon.anchorMin.y);
+            icon.anchorMax = new Vector2(iconX + halfW, icon.anchorMax.y);
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (musicToggleKnob != null) musicToggleKnob.DOKill();
+        if (soundToggleKnob != null) soundToggleKnob.DOKill();
     }
 
     private void OpenPopup(GameObject popup)
