@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using DG.Tweening;
 using UnityEngine;
 using UnityEngine.UI;
@@ -90,11 +91,20 @@ public sealed class HomeController : MonoBehaviour
     [SerializeField] private Sprite toggleOffSprite;
     [SerializeField] private Text languageText;
 
+    [Header("Popup Animation")]
+    [SerializeField] private float popupOpenDuration = 0.28f;
+    [SerializeField] private float popupCloseDuration = 0.16f;
+    [SerializeField] private float popupStartScale = 0.72f;
+    [SerializeField] private float popupOpenOvershoot = 1.45f;
+
     private static readonly string[] SupportedLanguages = { "English", "Tiếng Việt" };
     private static bool dailyPopupShownThisSession;
 
     private DataManager data;
     private GameObject openPopup;
+    private Sequence popupSequence;
+    private bool isClosingPopup;
+    private readonly Dictionary<Image, float> dimmerTargetAlphas = new Dictionary<Image, float>();
     private Rect lastSafeArea;
     private Vector2Int lastScreenSize;
     private bool rewardWasAvailable;
@@ -211,6 +221,7 @@ public sealed class HomeController : MonoBehaviour
         KillTabTweens(shopTabRoot, shopTabIcon);
         KillTabTweens(homeTabRoot, homeTabIcon);
         KillTabTweens(rankTabRoot, rankTabIcon);
+        KillPopupTween();
     }
 
     private static void KillTabTweens(RectTransform root, RectTransform icon)
@@ -548,34 +559,177 @@ public sealed class HomeController : MonoBehaviour
     {
         if (musicToggleKnob != null) musicToggleKnob.DOKill();
         if (soundToggleKnob != null) soundToggleKnob.DOKill();
+        KillPopupTween();
     }
 
     private void OpenPopup(GameObject popup)
     {
+        if (popup == null) return;
+
+        KillPopupTween();
+        isClosingPopup = false;
+
+        if (openPopup != null && openPopup != popup)
+            openPopup.SetActive(false);
+
         homeControls.interactable = false;
         homeControls.blocksRaycasts = false;
         navigation.interactable = false;
         navigation.blocksRaycasts = false;
+
         openPopup = popup;
         openPopup.SetActive(true);
+        PlayPopupOpenAnimation(popup);
     }
 
     public void DismissPopup()
     {
+        if (openPopup == null || isClosingPopup) return;
         PlayClick();
-        ClosePopup();
+        ClosePopup(animate: true);
     }
 
-    private void ClosePopup()
+    private void ClosePopup(bool animate = false)
     {
-        profilePopup.SetActive(false);
-        rewardsPopup.SetActive(false);
-        settingsPopup.SetActive(false);
-        openPopup = null;
-        homeControls.interactable = true;
-        homeControls.blocksRaycasts = true;
-        navigation.interactable = true;
-        navigation.blocksRaycasts = true;
+        KillPopupTween();
+
+        if (!animate || openPopup == null || !openPopup.activeInHierarchy)
+        {
+            isClosingPopup = false;
+            ResetPopupVisualState(profilePopup);
+            ResetPopupVisualState(rewardsPopup);
+            ResetPopupVisualState(settingsPopup);
+            profilePopup.SetActive(false);
+            rewardsPopup.SetActive(false);
+            settingsPopup.SetActive(false);
+            openPopup = null;
+            homeControls.interactable = true;
+            homeControls.blocksRaycasts = true;
+            navigation.interactable = true;
+            navigation.blocksRaycasts = true;
+            return;
+        }
+
+        GameObject closingPopup = openPopup;
+        isClosingPopup = true;
+
+        ResolvePopupParts(closingPopup, out Image dimmer, out RectTransform panel, out CanvasGroup panelGroup);
+        float closeDur = Mathf.Max(0.05f, popupCloseDuration);
+
+        popupSequence = DOTween.Sequence().SetUpdate(true);
+        if (dimmer != null)
+            popupSequence.Join(dimmer.DOFade(0f, closeDur).SetEase(Ease.OutQuad));
+        if (panel != null)
+            popupSequence.Join(panel.DOScale(Mathf.Clamp(popupStartScale + 0.1f, 0.5f, 0.95f), closeDur).SetEase(Ease.InBack, 1.1f));
+        if (panelGroup != null)
+            popupSequence.Join(panelGroup.DOFade(0f, closeDur * 0.85f).SetEase(Ease.OutQuad));
+
+        popupSequence.OnComplete(() =>
+        {
+            popupSequence = null;
+            isClosingPopup = false;
+            ResetPopupVisualState(closingPopup);
+            closingPopup.SetActive(false);
+            if (openPopup == closingPopup)
+                openPopup = null;
+            homeControls.interactable = true;
+            homeControls.blocksRaycasts = true;
+            navigation.interactable = true;
+            navigation.blocksRaycasts = true;
+        });
+    }
+
+    private void PlayPopupOpenAnimation(GameObject popup)
+    {
+        ResolvePopupParts(popup, out Image dimmer, out RectTransform panel, out CanvasGroup panelGroup);
+        float openDur = Mathf.Max(0.08f, popupOpenDuration);
+
+        popupSequence = DOTween.Sequence().SetUpdate(true);
+
+        if (dimmer != null)
+        {
+            float targetAlpha = GetDimmerTargetAlpha(dimmer);
+            Color c = dimmer.color;
+            c.a = 0f;
+            dimmer.color = c;
+            popupSequence.Join(dimmer.DOFade(targetAlpha, openDur * 0.85f).SetEase(Ease.OutQuad));
+        }
+
+        if (panel != null)
+        {
+            panel.localScale = Vector3.one * popupStartScale;
+            popupSequence.Join(panel.DOScale(1f, openDur).SetEase(Ease.OutBack, popupOpenOvershoot));
+        }
+
+        if (panelGroup != null)
+        {
+            panelGroup.alpha = 0f;
+            popupSequence.Join(panelGroup.DOFade(1f, openDur * 0.55f).SetEase(Ease.OutQuad));
+        }
+
+        popupSequence.OnComplete(() => popupSequence = null);
+    }
+
+    private void ResetPopupVisualState(GameObject popup)
+    {
+        if (popup == null) return;
+        ResolvePopupParts(popup, out Image dimmer, out RectTransform panel, out CanvasGroup panelGroup, createCanvasGroup: false);
+        if (dimmer != null && dimmerTargetAlphas.TryGetValue(dimmer, out float targetAlpha))
+        {
+            Color c = dimmer.color;
+            c.a = targetAlpha;
+            dimmer.color = c;
+        }
+        if (panel != null)
+            panel.localScale = Vector3.one;
+        if (panelGroup != null)
+            panelGroup.alpha = 1f;
+    }
+
+    private void ResolvePopupParts(GameObject popup, out Image dimmer, out RectTransform panel, out CanvasGroup panelGroup, bool createCanvasGroup = true)
+    {
+        dimmer = null;
+        panel = null;
+        panelGroup = null;
+        if (popup == null) return;
+
+        Transform root = popup.transform;
+        Transform dimmerTf = root.Find("Dimmer");
+        if (dimmerTf != null)
+            dimmer = dimmerTf.GetComponent<Image>();
+
+        Transform panelTf = root.Find("Panel");
+        if (panelTf == null && root.childCount > 1)
+            panelTf = root.GetChild(1);
+        else if (panelTf == null && root.childCount == 1)
+            panelTf = root.GetChild(0);
+
+        panel = panelTf as RectTransform;
+        if (panel != null)
+        {
+            panelGroup = panel.GetComponent<CanvasGroup>();
+            if (panelGroup == null && createCanvasGroup)
+                panelGroup = panel.gameObject.AddComponent<CanvasGroup>();
+        }
+    }
+
+    private float GetDimmerTargetAlpha(Image dimmer)
+    {
+        if (!dimmerTargetAlphas.TryGetValue(dimmer, out float alpha))
+        {
+            alpha = dimmer.color.a > 0.01f ? dimmer.color.a : 0.8f;
+            dimmerTargetAlphas[dimmer] = alpha;
+        }
+        return alpha;
+    }
+
+    private void KillPopupTween()
+    {
+        if (popupSequence != null)
+        {
+            popupSequence.Kill(false);
+            popupSequence = null;
+        }
     }
 
     private static void PlayClick()
