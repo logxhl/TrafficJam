@@ -149,7 +149,24 @@ public sealed class HomeController : MonoBehaviour
         if (rewardText != null)
             rewardText.text = rewardWasAvailable ? "DAILY GIFT • READY" : "DAILY GIFT";
         homeAvatar.uvRect = avatarPreviews[AvatarIndex].uvRect;
-        homeFrame.color = frameSwatches[FrameIndex].color;
+        ApplyFrameVisual(homeFrame, FrameIndex);
+    }
+
+    private void ApplyFrameVisual(Image target, int frameIndex)
+    {
+        if (target == null || frameSwatches == null || frameSwatches.Length == 0) return;
+        Image source = frameSwatches[Mathf.Clamp(frameIndex, 0, frameSwatches.Length - 1)];
+        if (source == null) return;
+        if (source.sprite != null)
+        {
+            target.sprite = source.sprite;
+            target.preserveAspect = true;
+            target.color = Color.white;
+        }
+        else
+        {
+            target.color = source.color;
+        }
     }
 
     public void PlayLevel()
@@ -336,7 +353,7 @@ public sealed class HomeController : MonoBehaviour
     private void RefreshProfile()
     {
         equippedAvatar.uvRect = homeAvatar.uvRect;
-        equippedFrame.color = homeFrame.color;
+        ApplyFrameVisual(equippedFrame, FrameIndex);
         for (int i = 0; i < avatarPreviews.Length; i++)
         {
             if (avatarPreviewFrames[i] != null)
