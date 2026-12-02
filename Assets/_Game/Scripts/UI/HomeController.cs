@@ -54,6 +54,8 @@ public sealed class HomeController : MonoBehaviour
     [SerializeField] private GameObject frameOptions;
     [SerializeField] private Image avatarsTab;
     [SerializeField] private Image framesTab;
+    [SerializeField] private Color profileActiveTabColor = new Color32(162, 61, 255, 255);
+    [SerializeField] private Color profileInactiveTabColor = new Color32(62, 59, 120, 255);
     [SerializeField] private RawImage[] avatarPreviews;
     [SerializeField] private Image[] avatarPreviewFrames;
     [SerializeField] private RawImage[] framePreviews;
@@ -309,8 +311,8 @@ public sealed class HomeController : MonoBehaviour
     {
         avatarOptions.SetActive(!frames);
         frameOptions.SetActive(frames);
-        avatarsTab.color = frames ? defaultColor : collectedColor;
-        framesTab.color = frames ? collectedColor : defaultColor;
+        avatarsTab.color = frames ? profileInactiveTabColor : profileActiveTabColor;
+        framesTab.color = frames ? profileActiveTabColor : profileInactiveTabColor;
     }
 
     public void SelectAvatar(int index)
@@ -337,7 +339,8 @@ public sealed class HomeController : MonoBehaviour
         equippedFrame.color = homeFrame.color;
         for (int i = 0; i < avatarPreviews.Length; i++)
         {
-            avatarPreviewFrames[i].color = homeFrame.color;
+            if (avatarPreviewFrames[i] != null)
+                avatarPreviewFrames[i].color = Color.clear;
             equippedAvatarBadges[i].SetActive(i == AvatarIndex);
         }
         for (int i = 0; i < framePreviews.Length; i++)
