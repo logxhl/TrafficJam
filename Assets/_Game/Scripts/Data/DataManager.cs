@@ -42,6 +42,8 @@ public class DataManager : MonoBehaviour {
     {
         if (gameSave == null) return;
         if (gameSave.int_ShuffleCount > 0) gameSave.isShuffleUnlocked = true;
+        // Daily rewards can add Sort and VIP Slot to inventory before their unlock levels.
+        if (gameSave.dailyRewardCount > 0) return;
         if (gameSave.int_SortCount > 0) gameSave.isSortUnlocked = true;
         if (gameSave.int_VipSlotCount > 0) gameSave.isVipSlotUnlocked = true;
     }
@@ -135,6 +137,48 @@ public class DataManager : MonoBehaviour {
     {
         gameSave.playerName = name;
         SaveGame();
+    }
+
+    public void SetProfileAppearance(int avatar, int frame)
+    {
+        gameSave.profileAvatar = avatar;
+        gameSave.profileFrame = frame;
+        SaveGame();
+    }
+
+    private static readonly (int Coins, int Sort, int Vip)[] DailyRewards =
+    {
+        (50, 0, 0), (0, 1, 0), (75, 0, 0), (0, 0, 1),
+        (100, 0, 0), (0, 1, 0), (150, 1, 1)
+    };
+
+    public int DailyRewardDays => DailyRewards.Length;
+    public int DailyRewardIndex => gameSave.dailyRewardCount % DailyRewardDays;
+    public bool CanClaimDailyReward => DateTime.UtcNow.Date.Ticks > gameSave.dailyRewardUtcDay;
+
+    public string GetDailyRewardLabel(int index)
+    {
+        var reward = DailyRewards[index];
+        if (reward.Sort > 0 && reward.Vip > 0) return $"{reward.Coins} coins + Sort + VIP Slot";
+        if (reward.Sort > 0) return "+1 Sort";
+        if (reward.Vip > 0) return "+1 VIP Slot";
+        return $"{reward.Coins} coins";
+    }
+
+    public bool TryClaimDailyReward()
+    {
+        long today = DateTime.UtcNow.Date.Ticks;
+        if (!isLoaded || today <= gameSave.dailyRewardUtcDay) return false;
+
+        var reward = DailyRewards[DailyRewardIndex];
+        gameSave.int_Coins = (int)Math.Min(int.MaxValue, (long)Coin + reward.Coins);
+        gameSave.int_SortCount = (int)Math.Min(int.MaxValue, (long)SortCount + reward.Sort);
+        gameSave.int_VipSlotCount = (int)Math.Min(int.MaxValue, (long)VipSlotCount + reward.Vip);
+        gameSave.dailyRewardUtcDay = today;
+        // Keep the count bounded while distinguishing existing saves that predate daily rewards.
+        gameSave.dailyRewardCount = DailyRewardIndex + 1;
+        SaveGame();
+        return true;
     }
 
     // --------- Volume (Âm thanh) ---------

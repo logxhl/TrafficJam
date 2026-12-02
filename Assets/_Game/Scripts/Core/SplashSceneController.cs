@@ -8,7 +8,7 @@ public class SplashSceneController : MonoBehaviour
 {
     [Header("-----------Config-----------")]
     public float float_MinShowTime = 5f;      // bảo đảm quay “một lúc”
-    public string str_DefaultFirstScene = "Tutorial"; // scene mặc định khi mở game lần đầu
+    public string str_DefaultFirstScene = "Home"; // scene mặc định khi mở game
 
     [Header("-----------UI-----------")]
     public Slider slider_Loading;                           // kéo vào Inspector
@@ -40,10 +40,7 @@ public class SplashSceneController : MonoBehaviour
             // Khởi tạo data (lần đầu app mở).
             yield return StartCoroutine(GameManager.Instance.InitializeAsync());
 
-            if (!DataManager.Ins.IsFirstLaunch)
-                targetScene = "SampleScene"; // lần khởi động tiếp theo
-            else
-                targetScene = str_DefaultFirstScene; // lần khởi động đầu tiên
+            targetScene = str_DefaultFirstScene;
         }
 
         // Load scene đích async

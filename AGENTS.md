@@ -60,6 +60,7 @@ If an issue involves multiple scripts, inspect and update **all required call si
 - Check scene names in code and serialized Inspector fields against the actual scene assets and active Build Profile/shared scene list. Preserve asset GUIDs when renaming scenes and update required references together.
 - Inspect singleton initialization and `DontDestroyOnLoad` hierarchy before changing cross-scene managers. Avoid duplicate manager instances and stale references after scene changes.
 - For tutorials and UI guides, preserve the existing input rules and coordinate spaces. Guide visuals must not block pointer input unless intentionally designed to do so.
+- **UI preview before editing (mandatory):** Whenever modifying or designing game UI (menus, HUDs, buttons, bars, popups), first render and present an overview preview/mockup image for the user to review and approve **before** applying changes directly into Unity scenes, prefabs, or UI scripts.
 - Follow animation and audio systems actually installed and used in this repository. Preserve callback timing and clean up owned animations/audio on disable or reset.
 
 ## 7. SDKs, networking, and Android release

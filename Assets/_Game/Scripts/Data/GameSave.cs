@@ -31,6 +31,12 @@ public class GameSave
     public bool isSortTutorialDone;
     public bool isVipSlotTutorialDone;
 
+    [Header("-----------Home data-----------")]
+    public int profileAvatar;
+    public int profileFrame;
+    public int dailyRewardCount;
+    public long dailyRewardUtcDay;
+
     public GameSave() {
         isFirstLaunch = true;
         playerName = "You";

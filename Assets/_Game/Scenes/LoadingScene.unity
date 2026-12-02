@@ -149,7 +149,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   float_MinShowTime: 5
-  str_DefaultFirstScene: Gameplay
+  str_DefaultFirstScene: Home
   slider_Loading: {fileID: 1937741342}
   barFillSpeed: 3.5
 --- !u!4 &131746551

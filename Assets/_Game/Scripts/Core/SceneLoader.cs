@@ -4,13 +4,15 @@ using UnityEngine.SceneManagement;
 
 public static class SceneLoader
 {
-    private const string STR_LoadingSceneName = "Loading";
+    private const string STR_LoadingSceneName = "LoadingScene";
     private static string str_NextSceneName;
     private static bool isHasPending;
 
     /// Gọi hàm này để load sang scene khác có qua màn loading.
     public static void Load(string sceneName)
     {
+        if (isHasPending) return;
+
         if (string.IsNullOrEmpty(sceneName))
         {
             Debug.LogError("[SceneLoader] sceneName rỗng!");
@@ -23,7 +25,8 @@ public static class SceneLoader
         }
 
         str_NextSceneName = sceneName;
-        GameManager.Instance.sceneName = sceneName;
+        if (GameManager.Instance != null)
+            GameManager.Instance.sceneName = sceneName;
         isHasPending = true;
 
         // Chuyển qua màn loading (single) để hiển thị UI và load async scene đích.

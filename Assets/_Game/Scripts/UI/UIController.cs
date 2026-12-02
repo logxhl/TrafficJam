@@ -73,6 +73,7 @@ public class UIController : MonoBehaviour
     [Header("---- Runtime ----")]
     bool isReviveShown = false;
     private readonly Queue<BoosterType> _pendingUnlockPopups = new Queue<BoosterType>();
+    private Button _returnHomeButton;
     private readonly List<UnityEngine.UI.Button> _soundButtons = new List<UnityEngine.UI.Button>();
 
     private void OnEnable()
@@ -232,9 +233,51 @@ public class UIController : MonoBehaviour
     //In GamePlay Panel
     public void ShowSettingsPanel()
     {
+        if (_returnHomeButton == null)
+            CreateReturnHomeButton();
+
         Time.timeScale = 0f;
         OpenPopup(obj_SettingsPanel);
     }
+    private void CreateReturnHomeButton()
+    {
+        var buttonObject = new GameObject("Return to Home", typeof(RectTransform), typeof(Image), typeof(Button));
+        var rect = (RectTransform)buttonObject.transform;
+        rect.SetParent(obj_SettingsPanel.transform, false);
+        rect.anchorMin = new Vector2(.29f, .16f);
+        rect.anchorMax = new Vector2(.71f, .22f);
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+
+        var image = buttonObject.GetComponent<Image>();
+        image.color = new Color32(18, 55, 64, 255);
+        _returnHomeButton = buttonObject.GetComponent<Button>();
+        _returnHomeButton.targetGraphic = image;
+        _returnHomeButton.onClick.AddListener(() =>
+        {
+            _returnHomeButton.interactable = false;
+            PlayButtonSound();
+            SceneLoader.Load("Home");
+        });
+
+        var label = new GameObject("Label", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+        label.rectTransform.SetParent(rect, false);
+        label.rectTransform.anchorMin = Vector2.zero;
+        label.rectTransform.anchorMax = Vector2.one;
+        label.rectTransform.offsetMin = Vector2.zero;
+        label.rectTransform.offsetMax = Vector2.zero;
+        label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        label.fontStyle = FontStyle.Bold;
+        label.fontSize = 42;
+        label.resizeTextForBestFit = true;
+        label.resizeTextMinSize = 12;
+        label.resizeTextMaxSize = 42;
+        label.alignment = TextAnchor.MiddleCenter;
+        label.color = Color.white;
+        label.text = "RETURN TO HOME";
+        label.raycastTarget = false;
+    }
+
     public void HideSettingsPanel()
     {
         Time.timeScale = 1f;
