@@ -1132,27 +1132,48 @@ public class CarControl : MonoBehaviour
         //isFulled = true;
     }
     
+    private static readonly RaycastHit2D[] _blockRaycastBuffer = new RaycastHit2D[16];
+    private ContactFilter2D _blockRaycastFilter;
+    private bool _blockFilterInitialized;
+
     private void CheckBlockByRaycast()
     {
+        if (HasLeftLot || isParked || isParking || isFulled)
+        {
+            isBlocked = false;
+            return;
+        }
+
         // 1) Lấy hướng
         Vector2 dir = GetDirectionVector(carInfo.directions_Car);
         if (dir == Vector2.zero) { isBlocked = false; return; }
 
-        // 2) Bắn ray (lấy tất cả, sau đó lọc)
-        Vector2 origin = _root != null ? (Vector2)_root.position : (Vector2)transform.position;
-        RaycastHit2D[] hits = Physics2D.RaycastAll(origin, dir, float_GateRayCast, carLayer);
+        if (!_blockFilterInitialized)
+        {
+            _blockRaycastFilter = new ContactFilter2D
+            {
+                useLayerMask = true,
+                layerMask = carLayer,
+                useTriggers = Physics2D.queriesHitTriggers
+            };
+            _blockFilterInitialized = true;
+        }
 
-        // 3) Chọn va chạm hợp lệ gần nhất (khác “chiếc xe này”, tùy chọn bỏ qua trigger)
+        // 2) Bắn ray 0-GC bằng ContactFilter2D + buffer dùng lại (chuẩn Unity 6)
+        Vector2 origin = _root != null ? (Vector2)_root.position : (Vector2)transform.position;
+        int hitCount = Physics2D.Raycast(origin, dir, _blockRaycastFilter, _blockRaycastBuffer, float_GateRayCast);
+
+        // 3) Chọn va chạm hợp lệ gần nhất (khác “chiếc xe này”)
         RaycastHit2D bestHit = default;
         float bestDist = float.PositiveInfinity;
 
-        foreach (var hit in hits)
+        for (int i = 0; i < hitCount; i++)
         {
+            RaycastHit2D hit = _blockRaycastBuffer[i];
             if (hit.collider == null) continue;
 
             // ✅ Bỏ qua collider thuộc chiếc xe này
             if (_selfCols != null && _selfCols.Contains(hit.collider)) continue;
-            // (hoặc) if (hit.collider.transform.IsChildOf(carRoot)) continue;
 
             if (hit.distance < bestDist)
             {
@@ -1161,15 +1182,16 @@ public class CarControl : MonoBehaviour
             }
         }
 
-        // 4) Kết luận & debug draw
+        // 4) Kết luận & debug draw (chỉ chạy trong Editor để tránh tốn CPU trên Android)
         isBlocked = bestHit.collider != null;
 
+#if UNITY_EDITOR
         Debug.DrawRay(origin, dir * float_GateRayCast, Color.red);
         if (isBlocked)
         {
             Debug.DrawLine(origin, bestHit.point, Color.green);
-            // Debug.Log($"Hit other: {bestHit.collider.name}");
         }
+#endif
     }
 
 

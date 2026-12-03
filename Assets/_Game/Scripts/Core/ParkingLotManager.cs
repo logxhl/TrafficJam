@@ -270,6 +270,14 @@ public class ParkingLotManager : MonoBehaviour
         return false;
     }
 
+    private sealed class RaycastHitDistanceComparer : IComparer<RaycastHit2D>
+    {
+        public int Compare(RaycastHit2D a, RaycastHit2D b) => a.distance.CompareTo(b.distance);
+    }
+
+    private static readonly RaycastHit2D[] _clearExitHitsBuffer = new RaycastHit2D[32];
+    private static readonly RaycastHitDistanceComparer _hitDistanceComparer = new RaycastHitDistanceComparer();
+
     private static bool IsCarClearToExit(CarControl car)
     {
         if (car == null || car.isBlocked)
@@ -280,14 +288,20 @@ public class ParkingLotManager : MonoBehaviour
             return false;
 
         Vector2 origin = car.transform.position;
-        RaycastHit2D[] hits = Physics2D.RaycastAll(origin, dir, 30f);
-        if (hits == null || hits.Length == 0)
+        ContactFilter2D filter = new ContactFilter2D
+        {
+            useLayerMask = false,
+            useTriggers = Physics2D.queriesHitTriggers
+        };
+        int hitCount = Physics2D.Raycast(origin, dir, filter, _clearExitHitsBuffer, 30f);
+        if (hitCount <= 0)
             return true;
 
-        Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+        Array.Sort(_clearExitHitsBuffer, 0, hitCount, _hitDistanceComparer);
 
-        foreach (var hit in hits)
+        for (int i = 0; i < hitCount; i++)
         {
+            RaycastHit2D hit = _clearExitHitsBuffer[i];
             if (hit.collider == null || car.OwnsCollider(hit.collider))
                 continue;
 
