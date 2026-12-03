@@ -55,6 +55,9 @@ public class CarControl : MonoBehaviour
     public bool isBlocked;
     public bool isVipCar;
     public bool isInSort;
+    public bool isMystery;
+    public int lockCountdown;
+    public bool IsLocked => lockCountdown > 0;
     
     // === Tiện ích ===
     public int Capacity => carInfo.carSize == CarSize.Big10Slots ? 10 :
@@ -72,9 +75,15 @@ public class CarControl : MonoBehaviour
     private Vector3 _baseBodyScale = Vector3.one;
     private Vector3 _baseBodyLocalPos;
     private Color _baseBodyColor = Color.white;
+    private Material _baseBodyMaterial;
     private Tween _boardBounceTween;
     private Tween _blockedShakeTween;
     private Tween _blockedColorTween;
+    private Tween _hintScaleTween;
+    private Tween _hintColorTween;
+    private GameObject _mysteryBadgeObj;
+    private GameObject _lockBadgeObj;
+    private Text _lockCountdownText;
     private readonly List<(ParticleSystem particle, ParticleSystemRenderer renderer, Vector3 localPosition)> _smokeEffects = new();
     private bool _usePrefabSmokePositions;
     private Vector2 _smokeRearLocal;
@@ -96,7 +105,10 @@ public class CarControl : MonoBehaviour
         _baseBodyScale = BounceTarget.localScale;
         _baseBodyLocalPos = BounceTarget.localPosition;
         if (spriteRenderer_CarBody != null)
+        {
             _baseBodyColor = spriteRenderer_CarBody.color;
+            _baseBodyMaterial = spriteRenderer_CarBody.sharedMaterial;
+        }
         if (spriteRenderer_CarBody != null)
         {
             foreach (Transform child in spriteRenderer_CarBody.transform)
@@ -126,8 +138,16 @@ public class CarControl : MonoBehaviour
         _blockedShakeTween = null;
         _blockedColorTween?.Kill();
         _blockedColorTween = null;
+        _hintScaleTween?.Kill();
+        _hintScaleTween = null;
+        _hintColorTween?.Kill();
+        _hintColorTween = null;
         if (spriteRenderer_CarBody != null)
+        {
             spriteRenderer_CarBody.color = _baseBodyColor;
+            if (_baseBodyMaterial != null)
+                spriteRenderer_CarBody.sharedMaterial = _baseBodyMaterial;
+        }
         foreach (var effect in _smokeEffects)
         {
             if (effect.particle != null)
@@ -154,6 +174,8 @@ public class CarControl : MonoBehaviour
             ApplyBoundaryRedirect(boundary, pendingBoundaryOutgoing);
 
         CheckBlockByRaycast();
+        if (isMystery && !isBlocked && !HasLeftLot && GameController.Instance != null && GameController.Instance.isGameStarted)
+            RevealMystery(animate: true);
         UpdateSmokeEffect();
 
         if(!isCanControl || GameController.Instance.isLose) return;
@@ -433,11 +455,21 @@ public class CarControl : MonoBehaviour
         if (isMoving || isParking || isParked || isFulled || !GameController.Instance.isGameStarted || Time.timeScale <= 0f) return;
         var tut = GameController.Instance.uiController != null ? GameController.Instance.uiController.boosterTutorial : null;
         if (tut != null && tut.ShouldBlockCarClicks) return;
+        GameController.Instance?.NotifyPlayerActivity();
+        if (IsLocked && !GameController.Instance.isUseVipSlot)
+        {
+            PlayBlockedFeedback(playSound: true);
+            if (_lockBadgeObj != null)
+                _lockBadgeObj.transform.DOPunchScale(Vector3.one * 0.2f, 0.2f, 6, 0.6f).SetLink(_lockBadgeObj);
+            return;
+        }
         if (GameController.Instance.isUseVipSlot)
         {
             var vipSpace = GameController.Instance.parkingLotManager.listParkingSpaces_All[0];
             if (vipSpace == null || vipSpace.isOccupied) return;
 
+            if (isMystery) RevealMystery(animate: true);
+            if (IsLocked) UnlockImmediately(playEffect: true);
             tut?.NotifyVipCarSelected();
 
             HasLeftLot = true;
@@ -819,13 +851,254 @@ public class CarControl : MonoBehaviour
 
         if (spriteRenderer_CarBody != null)
         {
+            Color restColor = GetCurrentRestColor();
             _blockedColorTween?.Kill();
             spriteRenderer_CarBody.color = blockedFlashColor;
             _blockedColorTween = spriteRenderer_CarBody
-                .DOColor(_baseBodyColor, blockedShakeDuration)
+                .DOColor(restColor, blockedShakeDuration)
                 .SetEase(Ease.OutQuad)
                 .SetLink(gameObject)
-                .OnKill(() => { if (spriteRenderer_CarBody != null) spriteRenderer_CarBody.color = _baseBodyColor; });
+                .OnKill(() => { if (spriteRenderer_CarBody != null) spriteRenderer_CarBody.color = GetCurrentRestColor(); });
+        }
+    }
+
+    private Color GetCurrentRestColor()
+    {
+        if (isMystery || IsLocked) return Color.white;
+        return _baseBodyColor;
+    }
+
+    private int GetTopOverlaySortingOrder(int extraOffset)
+    {
+        int bodyOrder = spriteRenderer_CarBody != null ? spriteRenderer_CarBody.sortingOrder : 1;
+        int arrowOrder = spriteRenderer_Arrow != null ? spriteRenderer_Arrow.sortingOrder : bodyOrder;
+        return Mathf.Max(bodyOrder, arrowOrder) + extraOffset;
+    }
+
+    public void SetMystery(Sprite badgeSprite, Material whiteMaterial = null)
+    {
+        if (HasLeftLot || isParked || isMoving || isFulled) return;
+        isMystery = true;
+        if (spriteRenderer_CarBody != null)
+        {
+            if (whiteMaterial != null)
+                spriteRenderer_CarBody.sharedMaterial = whiteMaterial;
+            spriteRenderer_CarBody.color = Color.white;
+        }
+
+        if (_mysteryBadgeObj == null && badgeSprite != null)
+        {
+            _mysteryBadgeObj = new GameObject("MysteryBadge", typeof(SpriteRenderer));
+            _mysteryBadgeObj.transform.SetParent(transform, false);
+            _mysteryBadgeObj.transform.localPosition = new Vector3(0f, 0.24f, 0f);
+            _mysteryBadgeObj.transform.localScale = Vector3.one * 0.42f;
+            var sr = _mysteryBadgeObj.GetComponent<SpriteRenderer>();
+            sr.sprite = badgeSprite;
+            if (spriteRenderer_CarBody != null)
+            {
+                sr.sortingLayerID = spriteRenderer_CarBody.sortingLayerID;
+                sr.sortingOrder = GetTopOverlaySortingOrder(6);
+            }
+        }
+        if (_mysteryBadgeObj != null)
+        {
+            _mysteryBadgeObj.SetActive(true);
+            _mysteryBadgeObj.transform.DOKill();
+            _mysteryBadgeObj.transform.localScale = Vector3.one * 0.42f;
+            _mysteryBadgeObj.transform.DOScale(Vector3.one * 0.46f, 0.75f)
+                .SetEase(Ease.InOutSine)
+                .SetLoops(-1, LoopType.Yoyo)
+                .SetLink(_mysteryBadgeObj);
+        }
+    }
+
+    public void RevealMystery(bool animate = true)
+    {
+        if (!isMystery) return;
+        isMystery = false;
+        if (spriteRenderer_CarBody != null)
+        {
+            _blockedColorTween?.Kill();
+            if (_baseBodyMaterial != null)
+                spriteRenderer_CarBody.sharedMaterial = _baseBodyMaterial;
+            spriteRenderer_CarBody.color = GetCurrentRestColor();
+        }
+        if (_mysteryBadgeObj != null)
+        {
+            _mysteryBadgeObj.transform.DOKill();
+            if (animate)
+            {
+                GameObject badge = _mysteryBadgeObj;
+                badge.transform.DOScale(Vector3.zero, 0.2f).SetEase(Ease.InBack).SetLink(badge)
+                    .OnComplete(() => { if (badge != null) badge.SetActive(false); });
+            }
+            else
+            {
+                _mysteryBadgeObj.SetActive(false);
+            }
+        }
+        if (animate)
+        {
+            PlayCarFullBounce();
+            SoundManager.Instance?.PlayConeClear();
+        }
+    }
+
+    public void SetLocked(int countdown, Sprite lockSprite, Font font, Material frozenMaterial = null)
+    {
+        if (countdown <= 0 || HasLeftLot || isParked || isMoving || isFulled) return;
+        lockCountdown = countdown;
+        if (spriteRenderer_CarBody != null)
+        {
+            if (frozenMaterial != null)
+                spriteRenderer_CarBody.sharedMaterial = frozenMaterial;
+            spriteRenderer_CarBody.color = Color.white;
+        }
+
+        if (_lockBadgeObj == null && lockSprite != null)
+        {
+            _lockBadgeObj = new GameObject("FrozenLockBadge", typeof(SpriteRenderer));
+            _lockBadgeObj.transform.SetParent(transform, false);
+            _lockBadgeObj.transform.localPosition = new Vector3(0f, 0.24f, 0f);
+            _lockBadgeObj.transform.localScale = Vector3.one * 0.46f;
+            var sr = _lockBadgeObj.GetComponent<SpriteRenderer>();
+            sr.sprite = lockSprite;
+            int topOrder = GetTopOverlaySortingOrder(7);
+            if (spriteRenderer_CarBody != null)
+            {
+                sr.sortingLayerID = spriteRenderer_CarBody.sortingLayerID;
+                sr.sortingOrder = topOrder;
+            }
+
+            var canvasGo = new GameObject("LockCanvas", typeof(RectTransform), typeof(Canvas));
+            var canvasRect = (RectTransform)canvasGo.transform;
+            canvasRect.SetParent(_lockBadgeObj.transform, false);
+            canvasRect.localPosition = new Vector3(0f, -0.31f, 0f);
+            canvasRect.localScale = Vector3.one * 0.017f;
+            canvasRect.sizeDelta = new Vector2(120f, 120f);
+            var canvas = canvasGo.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.overrideSorting = true;
+            if (spriteRenderer_CarBody != null)
+            {
+                canvas.sortingLayerID = spriteRenderer_CarBody.sortingLayerID;
+                canvas.sortingOrder = topOrder + 2;
+            }
+
+            var textGo = new GameObject("Count", typeof(RectTransform), typeof(Text), typeof(Outline));
+            var textRect = (RectTransform)textGo.transform;
+            textRect.SetParent(canvasRect, false);
+            textRect.anchorMin = Vector2.zero;
+            textRect.anchorMax = Vector2.one;
+            textRect.offsetMin = Vector2.zero;
+            textRect.offsetMax = Vector2.zero;
+            _lockCountdownText = textGo.GetComponent<Text>();
+            _lockCountdownText.font = font != null ? font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _lockCountdownText.fontStyle = FontStyle.Bold;
+            _lockCountdownText.fontSize = 58;
+            _lockCountdownText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            _lockCountdownText.verticalOverflow = VerticalWrapMode.Overflow;
+            _lockCountdownText.alignment = TextAnchor.MiddleCenter;
+            _lockCountdownText.color = Color.white;
+            _lockCountdownText.raycastTarget = false;
+            var ol = textGo.GetComponent<Outline>();
+            ol.effectColor = new Color(0.04f, 0.12f, 0.30f, 1f);
+            ol.effectDistance = new Vector2(3.0f, -3.0f);
+        }
+
+        if (_lockBadgeObj != null)
+        {
+            _lockBadgeObj.SetActive(true);
+            _lockBadgeObj.transform.DOKill();
+            _lockBadgeObj.transform.localScale = Vector3.one * 0.46f;
+            _lockBadgeObj.transform.DOScale(Vector3.one * 0.50f, 0.85f)
+                .SetEase(Ease.InOutSine)
+                .SetLoops(-1, LoopType.Yoyo)
+                .SetLink(_lockBadgeObj);
+        }
+        if (_lockCountdownText != null)
+            _lockCountdownText.text = lockCountdown.ToString();
+    }
+
+    public void DecrementLock()
+    {
+        if (!IsLocked) return;
+        lockCountdown = Mathf.Max(0, lockCountdown - 1);
+        if (lockCountdown > 0)
+        {
+            if (_lockCountdownText != null)
+                _lockCountdownText.text = lockCountdown.ToString();
+            if (_lockBadgeObj != null)
+                _lockBadgeObj.transform.DOPunchScale(Vector3.one * 0.18f, 0.22f, 5, 0.6f).SetLink(_lockBadgeObj);
+            return;
+        }
+        UnlockImmediately(playEffect: true);
+    }
+
+    public void UnlockImmediately(bool playEffect)
+    {
+        if (!IsLocked && (_lockBadgeObj == null || !_lockBadgeObj.activeSelf)) return;
+        lockCountdown = 0;
+        if (spriteRenderer_CarBody != null)
+        {
+            _blockedColorTween?.Kill();
+            if (!isMystery && _baseBodyMaterial != null)
+                spriteRenderer_CarBody.sharedMaterial = _baseBodyMaterial;
+            spriteRenderer_CarBody.color = GetCurrentRestColor();
+        }
+        if (_lockBadgeObj != null)
+        {
+            _lockBadgeObj.transform.DOKill();
+            if (playEffect)
+            {
+                GameObject badge = _lockBadgeObj;
+                badge.transform.DOScale(Vector3.zero, 0.22f).SetEase(Ease.InBack).SetLink(badge)
+                    .OnComplete(() => { if (badge != null) badge.SetActive(false); });
+            }
+            else
+            {
+                _lockBadgeObj.SetActive(false);
+            }
+        }
+        if (playEffect)
+        {
+            PlayCarFullBounce();
+            SoundManager.Instance?.PlayConeClear();
+        }
+    }
+
+    public void SetHintHighlight(bool active)
+    {
+        _hintScaleTween?.Kill();
+        _hintScaleTween = null;
+        _hintColorTween?.Kill();
+        _hintColorTween = null;
+
+        Transform target = BounceTarget;
+        if (target != null)
+            target.localScale = _baseBodyScale;
+        if (spriteRenderer_CarBody != null)
+            spriteRenderer_CarBody.color = GetCurrentRestColor();
+
+        if (!active || HasLeftLot || isMoving || isParked || isFulled || !gameObject.activeInHierarchy)
+            return;
+
+        if (target != null)
+        {
+            _hintScaleTween = target
+                .DOScale(_baseBodyScale * 1.08f, 0.42f)
+                .SetEase(Ease.InOutSine)
+                .SetLoops(-1, LoopType.Yoyo)
+                .SetLink(gameObject);
+        }
+
+        if (spriteRenderer_CarBody != null)
+        {
+            _hintColorTween = spriteRenderer_CarBody
+                .DOColor(new Color(1f, 0.96f, 0.65f, 1f), 0.42f)
+                .SetEase(Ease.InOutSine)
+                .SetLoops(-1, LoopType.Yoyo)
+                .SetLink(gameObject);
         }
     }
 

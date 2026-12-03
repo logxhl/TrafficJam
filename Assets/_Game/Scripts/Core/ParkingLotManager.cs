@@ -31,6 +31,15 @@ public class ParkingLotManager : MonoBehaviour
     [SerializeField] private float exitLaneFollowDistance = 2.6f;
     private float _nextAllowedExitTime = 0f;
 
+    [Header("---- Special Car Variants ----")]
+    public Sprite mysteryBadgeSprite;
+    public Material mysteryCarMaterial;
+    public Sprite frozenLockBadgeSprite;
+    public Material frozenCarMaterial;
+    public Font variantBadgeFont;
+    [SerializeField] private int mysteryUnlockLevel = 4;
+    [SerializeField] private int lockedUnlockLevel = 6;
+
     // ==== NEW: Lưu slot mục tiêu của từng xe ====
     private readonly Dictionary<CarControl, ParkingSpace> activeTargets = new();
     
@@ -189,7 +198,7 @@ public class ParkingLotManager : MonoBehaviour
             var movableIndices = new List<int>();
             for (int i = 0; i < cars.Count; i++)
             {
-                if (IsCarClearToExit(cars[i]))
+                if (!cars[i].IsLocked && IsCarClearToExit(cars[i]))
                     movableIndices.Add(i);
             }
 
@@ -305,6 +314,114 @@ public class ParkingLotManager : MonoBehaviour
             int j = Random.Range(0, i + 1);
             (list[i], list[j]) = (list[j], list[i]);
         }
+    }
+
+    public void SetupSpecialCarVariants(int displayLevel)
+    {
+        if (listCarControl_CarInParkingLot == null || listCarControl_CarInParkingLot.Count < 4)
+            return;
+
+        var candidates = new List<CarControl>();
+        var blockedCandidates = new List<CarControl>();
+        var clearCandidates = new List<CarControl>();
+
+        foreach (var car in listCarControl_CarInParkingLot)
+        {
+            if (car == null || car.HasLeftLot || car.isWaitingAtGate || !car.gameObject.activeInHierarchy)
+                continue;
+            candidates.Add(car);
+            if (IsCarClearToExit(car))
+                clearCandidates.Add(car);
+            else
+                blockedCandidates.Add(car);
+        }
+
+        // Deterministic per-level pick so layouts feel authored and fair
+        var rng = new System.Random(displayLevel * 73856093 ^ candidates.Count * 19349663);
+
+        // 1) Mystery Bus (?): Level 4+, only on blocked cars so revealing them is a surprise
+        if (displayLevel >= mysteryUnlockLevel && blockedCandidates.Count > 0)
+        {
+            int mysteryTarget = displayLevel >= 8 ? Mathf.Min(2, blockedCandidates.Count) : 1;
+            for (int i = 0; i < mysteryTarget; i++)
+            {
+                int pick = rng.Next(blockedCandidates.Count);
+                var chosen = blockedCandidates[pick];
+                blockedCandidates.RemoveAt(pick);
+                chosen.SetMystery(mysteryBadgeSprite, mysteryCarMaterial);
+            }
+        }
+
+        // 2) Locked / Frozen Car (countdown 2..3): Level 6+, always keep >= 2 clear unlocked cars to guarantee solvability
+        if (displayLevel >= lockedUnlockLevel && candidates.Count >= 5)
+        {
+            int lockablePoolCount = blockedCandidates.Count + Mathf.Max(0, clearCandidates.Count - 2);
+            int lockTarget = displayLevel >= 10 ? Mathf.Min(2, lockablePoolCount) : Mathf.Min(1, lockablePoolCount);
+            int countdown = displayLevel >= 9 ? 3 : 2;
+
+            var lockPool = new List<CarControl>(blockedCandidates);
+            if (clearCandidates.Count > 2)
+            {
+                for (int i = 2; i < clearCandidates.Count; i++)
+                    lockPool.Add(clearCandidates[i]);
+            }
+
+            for (int i = 0; i < lockTarget && lockPool.Count > 0; i++)
+            {
+                int pick = rng.Next(lockPool.Count);
+                var chosen = lockPool[pick];
+                lockPool.RemoveAt(pick);
+                if (!chosen.isMystery)
+                    chosen.SetLocked(countdown, frozenLockBadgeSprite, variantBadgeFont, frozenCarMaterial);
+            }
+        }
+    }
+
+    public void NotifyCarDepartedForLocks()
+    {
+        if (listCarControl_CarInParkingLot == null) return;
+        foreach (var car in listCarControl_CarInParkingLot)
+        {
+            if (car != null && car.IsLocked && !car.HasLeftLot && car.gameObject.activeInHierarchy)
+                car.DecrementLock();
+        }
+    }
+
+    public bool HasAnyFreeParkingSpace()
+    {
+        if (listParkingSpaces_current == null) return false;
+        foreach (var space in listParkingSpaces_current)
+        {
+            if (space != null && !space.isLocked && !space.isOccupied)
+                return true;
+        }
+        return false;
+    }
+
+    public CarControl FindBestHintCar()
+    {
+        if (!HasAnyFreeParkingSpace() || listCarControl_CarInParkingLot == null)
+            return null;
+
+        ObjectColor? frontGuestColor = GetFrontGuestColor();
+        CarControl fallbackClear = null;
+
+        foreach (var car in listCarControl_CarInParkingLot)
+        {
+            if (car == null || !car.gameObject.activeInHierarchy) continue;
+            if (car.HasLeftLot || car.isWaitingAtGate || car.isMoving || car.isParking || car.isParked || car.isFulled)
+                continue;
+            if (car.IsLocked || !IsCarClearToExit(car))
+                continue;
+
+            if (frontGuestColor.HasValue && !car.isMystery && car.carInfo.objectColor_car == frontGuestColor.Value)
+                return car;
+
+            if (fallbackClear == null)
+                fallbackClear = car;
+        }
+
+        return fallbackClear;
     }
 
     private void OnDrawGizmosSelected()

@@ -24,6 +24,27 @@ public class GameController : MonoBehaviour
     [Header("---- Runtime ----")]
     public int int_TotalCoinsEarnedThisLevel = 0;
 
+    [Header("---- Combo & Idle Hint ----")]
+    [SerializeField] private float comboWindowSeconds = 7.5f;
+    [SerializeField] private float idleHintDelay = 9f;
+
+    private int _comboCount;
+    private float _lastCarFullTime = -999f;
+    private float _idleTimer;
+    private bool _hintActive;
+    private CarControl _hintCar;
+
+    private void OnEnable()
+    {
+        CarControl.OnCarDepartedFull += HandleCarDepartedFull;
+    }
+
+    private void OnDisable()
+    {
+        CarControl.OnCarDepartedFull -= HandleCarDepartedFull;
+        ClearIdleHint();
+    }
+
     private void Awake()
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
@@ -55,6 +76,11 @@ public class GameController : MonoBehaviour
         // Bước 3: chạy GuestManager
         yield return StartCoroutine(guestManager.HandleStart());
 
+        // Bước 3.5: gán biến thể xe đặc biệt (Mystery Bus / Locked Car) theo Level
+        var dmLevel = GameManager.Instance != null ? GameManager.Instance.dataManager : null;
+        int displayLevel = dmLevel != null ? dmLevel.CurrentDisplayLevel : 1;
+        parkingLotManager?.SetupSpecialCarVariants(displayLevel);
+
         // Bước 4: kiểm tra và cấp thưởng mở khóa booster theo Level
         var dm = GameManager.Instance != null ? GameManager.Instance.dataManager : null;
         if (dm != null)
@@ -63,6 +89,96 @@ public class GameController : MonoBehaviour
             uiController.UpdateAbilityCountsDisplay();
             uiController.ShowBoosterUnlockQueue(newlyUnlocked);
         }
+    }
+
+    private void Update()
+    {
+        if (!isGameStarted || isWin || isLose || Time.timeScale <= 0f)
+        {
+            if (_hintActive) ClearIdleHint();
+            return;
+        }
+
+        if (Input.GetMouseButtonDown(0) || Input.touchCount > 0)
+        {
+            NotifyPlayerActivity();
+            return;
+        }
+
+        if (!_hintActive)
+        {
+            _idleTimer += Time.deltaTime;
+            if (_idleTimer >= idleHintDelay)
+                TriggerIdleHint();
+        }
+    }
+
+    public void NotifyPlayerActivity()
+    {
+        _idleTimer = 0f;
+        if (_hintActive)
+            ClearIdleHint();
+    }
+
+    private void HandleCarDepartedFull(ObjectColor color, int boarded)
+    {
+        NotifyPlayerActivity();
+        parkingLotManager?.NotifyCarDepartedForLocks();
+
+        if (Time.time - _lastCarFullTime <= comboWindowSeconds)
+            _comboCount++;
+        else
+            _comboCount = 1;
+
+        _lastCarFullTime = Time.time;
+
+        if (_comboCount >= 2)
+        {
+            int bonusCoins = Mathf.Min((_comboCount - 1) * 2, 6);
+            if (GameManager.Instance != null && GameManager.Instance.dataManager != null)
+            {
+                GameManager.Instance.dataManager.AddCoin(bonusCoins);
+                int_TotalCoinsEarnedThisLevel += bonusCoins;
+                uiController?.UpdateCoinCountDisplay(GameManager.Instance.dataManager.Coin);
+            }
+            SoundManager.Instance?.PlaySpecialCoin();
+            uiController?.ShowComboBanner(_comboCount, bonusCoins);
+        }
+    }
+
+    private void TriggerIdleHint()
+    {
+        _hintActive = true;
+        if (parkingLotManager != null)
+        {
+            _hintCar = parkingLotManager.FindBestHintCar();
+            if (_hintCar != null)
+            {
+                _hintCar.SetHintHighlight(true);
+                return;
+            }
+        }
+
+        // Không còn xe phù hợp -> gợi ý nút Sort hoặc Shuffle nếu đã mở khóa
+        var dm = GameManager.Instance != null ? GameManager.Instance.dataManager : null;
+        if (dm != null && uiController != null)
+        {
+            if (dm.IsBoosterUnlocked(BoosterType.Sort))
+                uiController.SetBoosterHintHighlight(true, BoosterType.Sort);
+            else if (dm.IsBoosterUnlocked(BoosterType.Shuffle))
+                uiController.SetBoosterHintHighlight(true, BoosterType.Shuffle);
+        }
+    }
+
+    private void ClearIdleHint()
+    {
+        _hintActive = false;
+        if (_hintCar != null)
+        {
+            _hintCar.SetHintHighlight(false);
+            _hintCar = null;
+        }
+        uiController?.SetBoosterHintHighlight(false, null);
     }
 
     public void OnGameWin()

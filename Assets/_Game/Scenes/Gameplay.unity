@@ -10836,6 +10836,11 @@ MonoBehaviour:
   sprite_VipSlotUnlockIcon: {fileID: 0}
   boosterTutorial: {fileID: 557024886}
   obj_SpecialCoins: {fileID: 2443538632972108711, guid: a2a51243c7aa59e48917e48aa14c6e40, type: 3}
+  sprites_ComboWords:
+  - {fileID: 21300000, guid: b2c3d4e5f6a74890b1c2d3e4f5a62021, type: 3}
+  - {fileID: 21300000, guid: b2c3d4e5f6a74890b1c2d3e4f5a62022, type: 3}
+  - {fileID: 21300000, guid: b2c3d4e5f6a74890b1c2d3e4f5a62023, type: 3}
+
 --- !u!4 &542419498 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5740527688411829268, guid: 3ceb34ac2c80edb499618ab430747538, type: 3}
@@ -33314,6 +33319,14 @@ MonoBehaviour:
   exitMergeLeftClearance: 3.2
   exitMergeRightClearance: 2.6
   exitLaneFollowDistance: 2.6
+  mysteryBadgeSprite: {fileID: 21300000, guid: b2c3d4e5f6a74890b1c2d3e4f5a62024, type: 3}
+  mysteryCarMaterial: {fileID: 2100000, guid: c3d4e5f6a7b84901c2d3e4f5a6b73002, type: 2}
+  frozenLockBadgeSprite: {fileID: 21300000, guid: b2c3d4e5f6a74890b1c2d3e4f5a62025, type: 3}
+  frozenCarMaterial: {fileID: 2100000, guid: c3d4e5f6a7b84901c2d3e4f5a6b73003, type: 2}
+  variantBadgeFont: {fileID: 12800000, guid: f4a5b6c7d8e94012a3b4c5d6e7f80001, type: 3}
+  mysteryUnlockLevel: 4
+  lockedUnlockLevel: 6
+
 --- !u!1 &1971066271
 GameObject:
   m_ObjectHideFlags: 0

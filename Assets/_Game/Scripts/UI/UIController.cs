@@ -65,10 +65,13 @@ public class UIController : MonoBehaviour
     public RectTransform rect_LevelProgressRoot;
     public Sprite sprite_CarFullBadge;
     public Sprite[] sprites_CarFullBadges;
+    public Sprite[] sprites_ComboWords;
     public Font font_CarFullBadge;
 
     private Tween _progressFillTween;
     private Tween _progressPunchTween;
+    private Tween _boosterHintTween;
+    private RectTransform _hintedBoosterRect;
     private int _carFullBadgeColorIndex;
     public UnityEngine.UI.Text text_BoosterUnlockTitle;
     public UnityEngine.UI.Text text_BoosterUnlockDesc;
@@ -103,6 +106,7 @@ public class UIController : MonoBehaviour
         _progressFillTween = null;
         _progressPunchTween?.Kill();
         _progressPunchTween = null;
+        SetBoosterHintHighlight(false, null);
         foreach (var button in _soundButtons)
         {
             if (button != null)
@@ -642,6 +646,104 @@ public class UIController : MonoBehaviour
                 return candidate;
         }
         return null;
+    }
+
+    public void ShowComboBanner(int comboCount, int bonusCoins)
+    {
+        int spriteIdx = Mathf.Clamp(comboCount - 2, 0, (sprites_ComboWords != null ? sprites_ComboWords.Length : 1) - 1);
+        Sprite comboSprite = (sprites_ComboWords != null && sprites_ComboWords.Length > 0) ? sprites_ComboWords[spriteIdx] : null;
+
+        var root = new GameObject("ComboBanner", typeof(RectTransform), typeof(CanvasGroup));
+        var rect = (RectTransform)root.transform;
+        rect.SetParent(transform, false);
+        rect.anchorMin = new Vector2(0.5f, 0.78f);
+        rect.anchorMax = new Vector2(0.5f, 0.78f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = Vector2.zero;
+        rect.sizeDelta = new Vector2(440f, 150f);
+        rect.localScale = Vector3.one * 0.45f;
+
+        if (comboSprite != null)
+        {
+            var imgGo = new GameObject("ComboWordArt", typeof(RectTransform), typeof(Image));
+            var imgRect = (RectTransform)imgGo.transform;
+            imgRect.SetParent(rect, false);
+            imgRect.anchorMin = new Vector2(0f, 0.22f);
+            imgRect.anchorMax = new Vector2(1f, 1f);
+            imgRect.offsetMin = Vector2.zero;
+            imgRect.offsetMax = Vector2.zero;
+            var img = imgGo.GetComponent<Image>();
+            img.sprite = comboSprite;
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+        }
+
+        if (bonusCoins > 0)
+        {
+            var bonusGo = new GameObject("ComboBonusText", typeof(RectTransform), typeof(UnityEngine.UI.Text), typeof(Outline));
+            var bRect = (RectTransform)bonusGo.transform;
+            bRect.SetParent(rect, false);
+            bRect.anchorMin = new Vector2(0.15f, 0f);
+            bRect.anchorMax = new Vector2(0.85f, 0.30f);
+            bRect.offsetMin = Vector2.zero;
+            bRect.offsetMax = Vector2.zero;
+            var txt = bonusGo.GetComponent<UnityEngine.UI.Text>();
+            txt.text = $"+{bonusCoins} COINS!";
+            txt.font = font_CarFullBadge != null ? font_CarFullBadge : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            txt.fontStyle = FontStyle.Bold;
+            txt.fontSize = 34;
+            txt.alignment = TextAnchor.MiddleCenter;
+            txt.color = new Color32(255, 236, 72, 255);
+            txt.raycastTarget = false;
+            var ol = bonusGo.GetComponent<Outline>();
+            ol.effectColor = new Color(0.28f, 0.12f, 0.02f, 1f);
+            ol.effectDistance = new Vector2(2.4f, -2.4f);
+        }
+
+        var cg = root.GetComponent<CanvasGroup>();
+        cg.alpha = 0f;
+        cg.blocksRaycasts = false;
+        cg.interactable = false;
+
+        var seq = DOTween.Sequence().SetUpdate(true).SetLink(root);
+        seq.Append(cg.DOFade(1f, 0.12f));
+        seq.Join(rect.DOScale(1f, 0.28f).SetEase(Ease.OutBack, 1.7f));
+        seq.AppendInterval(0.55f);
+        seq.Append(rect.DOAnchorPosY(70f, 0.32f).SetRelative().SetEase(Ease.InSine));
+        seq.Join(cg.DOFade(0f, 0.32f));
+        seq.OnComplete(() => { if (root != null) Destroy(root); });
+    }
+
+    public void SetBoosterHintHighlight(bool active, BoosterType? preferredBooster)
+    {
+        _boosterHintTween?.Kill();
+        _boosterHintTween = null;
+        if (_hintedBoosterRect != null)
+        {
+            _hintedBoosterRect.localScale = Vector3.one;
+            _hintedBoosterRect = null;
+        }
+
+        if (!active || !preferredBooster.HasValue)
+            return;
+
+        ResolveBoosterUIRefs();
+        RectTransform target = preferredBooster.Value == BoosterType.Sort
+            ? rect_SortButton
+            : preferredBooster.Value == BoosterType.Shuffle
+                ? rect_ShuffleButton
+                : rect_VipSlotButton;
+
+        if (target == null || !target.gameObject.activeInHierarchy)
+            return;
+
+        _hintedBoosterRect = target;
+        _boosterHintTween = target
+            .DOScale(Vector3.one * 1.12f, 0.45f)
+            .SetEase(Ease.InOutSine)
+            .SetLoops(-1, LoopType.Yoyo)
+            .SetUpdate(true)
+            .SetLink(target.gameObject);
     }
 
     public void ActiveSpecialCoinsCollectedUI(Transform trans_ParkingCanvas = null, Vector2? anchoredStart = null)
