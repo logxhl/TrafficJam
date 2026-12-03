@@ -58,6 +58,18 @@ public class UIController : MonoBehaviour
     [Header("---- Booster Unlock Popup (Optional) ----")]
     public GameObject obj_BoosterUnlockPopup;
     public Image img_BoosterUnlockIcon;
+
+    [Header("---- Level Progress & Feedback ----")]
+    public Image img_LevelProgressFill;
+    public UnityEngine.UI.Text text_LevelProgress;
+    public RectTransform rect_LevelProgressRoot;
+    public Sprite sprite_CarFullBadge;
+    public Sprite[] sprites_CarFullBadges;
+    public Font font_CarFullBadge;
+
+    private Tween _progressFillTween;
+    private Tween _progressPunchTween;
+    private int _carFullBadgeColorIndex;
     public UnityEngine.UI.Text text_BoosterUnlockTitle;
     public UnityEngine.UI.Text text_BoosterUnlockDesc;
     public Sprite sprite_ShuffleUnlockIcon;
@@ -87,6 +99,10 @@ public class UIController : MonoBehaviour
 
     private void OnDisable()
     {
+        _progressFillTween?.Kill();
+        _progressFillTween = null;
+        _progressPunchTween?.Kill();
+        _progressPunchTween = null;
         foreach (var button in _soundButtons)
         {
             if (button != null)
@@ -477,10 +493,155 @@ public class UIController : MonoBehaviour
         obj_SlotExtraPanel.SetActive(false);
     }
 
-    public void ShowWarningNotification()
+    public void ShowWarningNotification(string customMessage = null)
     {
-        txt_Notification.text = "only one spot left";
+        if (txt_Notification != null)
+            txt_Notification.text = string.IsNullOrEmpty(customMessage) ? "only one spot left" : customMessage;
         OpenPopup(obj_NotificationPanel);
+    }
+
+    public void UpdateLevelProgress(int boarded, int total, bool animate = true)
+    {
+        int safeTotal = Mathf.Max(1, total);
+        int safeBoarded = Mathf.Clamp(boarded, 0, safeTotal);
+        float targetFill = (float)safeBoarded / safeTotal;
+
+        if (text_LevelProgress != null)
+            text_LevelProgress.text = $"{safeBoarded} / {safeTotal}";
+
+        if (img_LevelProgressFill != null)
+        {
+            _progressFillTween?.Kill();
+            if (animate)
+            {
+                _progressFillTween = img_LevelProgressFill
+                    .DOFillAmount(targetFill, 0.22f)
+                    .SetEase(Ease.OutCubic)
+                    .SetUpdate(true)
+                    .SetLink(img_LevelProgressFill.gameObject);
+            }
+            else
+            {
+                img_LevelProgressFill.fillAmount = targetFill;
+            }
+        }
+
+        if (animate && rect_LevelProgressRoot != null)
+        {
+            _progressPunchTween?.Kill();
+            rect_LevelProgressRoot.localScale = Vector3.one;
+            _progressPunchTween = rect_LevelProgressRoot
+                .DOPunchScale(new Vector3(0.06f, 0.10f, 0f), 0.18f, 4, 0.5f)
+                .SetUpdate(true)
+                .SetLink(rect_LevelProgressRoot.gameObject)
+                .OnComplete(() => { if (rect_LevelProgressRoot != null) rect_LevelProgressRoot.localScale = Vector3.one; })
+                .OnKill(() => { if (rect_LevelProgressRoot != null) rect_LevelProgressRoot.localScale = Vector3.one; });
+        }
+    }
+
+    public void ShowCarFullBadge(Transform anchorCanvas = null)
+    {
+        Transform parent = anchorCanvas != null ? anchorCanvas : transform;
+        bool isWorldCanvas = anchorCanvas != null;
+
+        Sprite wordArtSprite = GetNextCarFullWordArtSprite();
+
+        var go = new GameObject("CarFullBadge", typeof(RectTransform), typeof(CanvasGroup), typeof(Image));
+        var rect = (RectTransform)go.transform;
+        rect.SetParent(parent, false);
+        rect.anchorMin = new Vector2(0.5f, 0.5f);
+        rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = isWorldCanvas ? new Vector2(0f, 0.48f) : new Vector2(0f, 180f);
+        rect.sizeDelta = isWorldCanvas ? new Vector2(2.1f, 0.95f) : new Vector2(280f, 128f);
+        rect.localScale = Vector3.one * 0.45f;
+        float tiltZ = Random.Range(-6f, 6f);
+        rect.localRotation = Quaternion.Euler(0f, 0f, tiltZ);
+
+        var bg = go.GetComponent<Image>();
+        bg.raycastTarget = false;
+        if (wordArtSprite != null)
+        {
+            bg.sprite = wordArtSprite;
+            bg.type = Image.Type.Simple;
+            bg.preserveAspect = true;
+            bg.color = Color.white;
+        }
+        else if (sprite_CarFullBadge != null)
+        {
+            bg.sprite = sprite_CarFullBadge;
+            bg.type = Image.Type.Sliced;
+            bg.color = Color.white;
+        }
+        else
+        {
+            bg.color = new Color32(46, 206, 26, 255);
+        }
+
+        if (wordArtSprite == null)
+        {
+            var labelGo = new GameObject("Label", typeof(RectTransform), typeof(UnityEngine.UI.Text), typeof(Outline));
+            var labelRect = (RectTransform)labelGo.transform;
+            labelRect.SetParent(rect, false);
+            labelRect.anchorMin = Vector2.zero;
+            labelRect.anchorMax = Vector2.one;
+            labelRect.offsetMin = Vector2.zero;
+            labelRect.offsetMax = Vector2.zero;
+            if (isWorldCanvas)
+            {
+                labelRect.localScale = Vector3.one * 0.01f;
+                labelRect.sizeDelta = new Vector2(155f, 66f);
+                labelRect.anchorMin = new Vector2(0.5f, 0.5f);
+                labelRect.anchorMax = new Vector2(0.5f, 0.5f);
+            }
+
+            var txt = labelGo.GetComponent<UnityEngine.UI.Text>();
+            txt.text = "FULL!";
+            txt.font = font_CarFullBadge != null ? font_CarFullBadge : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            txt.fontStyle = FontStyle.Bold;
+            txt.fontSize = isWorldCanvas ? 40 : 42;
+            txt.resizeTextForBestFit = true;
+            txt.resizeTextMinSize = 14;
+            txt.resizeTextMaxSize = 44;
+            txt.alignment = TextAnchor.MiddleCenter;
+            txt.color = Color.white;
+            txt.raycastTarget = false;
+
+            var outline = labelGo.GetComponent<Outline>();
+            outline.effectColor = new Color(0.05f, 0.34f, 0.04f, 1f);
+            outline.effectDistance = new Vector2(2.4f, -2.4f);
+        }
+
+        var cg = go.GetComponent<CanvasGroup>();
+        cg.alpha = 0f;
+        cg.blocksRaycasts = false;
+        cg.interactable = false;
+
+        float lift = isWorldCanvas ? 1.05f : 120f;
+        var seq = DOTween.Sequence().SetUpdate(true).SetLink(go);
+        seq.Append(cg.DOFade(1f, 0.10f));
+        seq.Join(rect.DOScale(1f, 0.24f).SetEase(Ease.OutBack, 1.75f));
+        seq.Join(rect.DOAnchorPosY(rect.anchoredPosition.y + lift * 0.55f, 0.32f).SetEase(Ease.OutQuad));
+        seq.AppendInterval(0.20f);
+        seq.Append(rect.DOAnchorPosY(rect.anchoredPosition.y + lift, 0.28f).SetEase(Ease.InSine));
+        seq.Join(cg.DOFade(0f, 0.28f));
+        seq.OnComplete(() => { if (go != null) Destroy(go); });
+    }
+
+    private Sprite GetNextCarFullWordArtSprite()
+    {
+        if (sprites_CarFullBadges == null || sprites_CarFullBadges.Length == 0)
+            return null;
+
+        int len = sprites_CarFullBadges.Length;
+        for (int attempt = 0; attempt < len; attempt++)
+        {
+            Sprite candidate = sprites_CarFullBadges[_carFullBadgeColorIndex % len];
+            _carFullBadgeColorIndex = (_carFullBadgeColorIndex + 1) % len;
+            if (candidate != null)
+                return candidate;
+        }
+        return null;
     }
 
     public void ActiveSpecialCoinsCollectedUI(Transform trans_ParkingCanvas = null, Vector2? anchoredStart = null)

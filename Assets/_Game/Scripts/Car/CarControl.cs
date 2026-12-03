@@ -35,6 +35,13 @@ public class CarControl : MonoBehaviour
     [SerializeField] private int boardBounceVibrato = 4;
     [SerializeField] private float boardBounceElasticity = 0.5f;
 
+    [Header("----- Game Feel -----")]
+    [SerializeField] private float blockedShakeDuration = 0.22f;
+    [SerializeField] private float blockedShakeStrength = 0.14f;
+    [SerializeField] private Color blockedFlashColor = new Color(1f, 0.52f, 0.52f, 1f);
+    [SerializeField] private Vector3 carFullBouncePunch = new Vector3(0.11f, 0.11f, 0f);
+    [SerializeField] private float exitSpeedMultiplier = 1.35f;
+
     // ==== NEW: Runtime Nav to parking ====
     [Header("----- Runtime Nav -----")]
     public bool HasLeftLot;          // <== Map theo project bạn
@@ -63,7 +70,11 @@ public class CarControl : MonoBehaviour
     private Transform _root;
     private HashSet<Collider2D> _selfCols;          // tất cả collider thuộc chiếc xe này
     private Vector3 _baseBodyScale = Vector3.one;
+    private Vector3 _baseBodyLocalPos;
+    private Color _baseBodyColor = Color.white;
     private Tween _boardBounceTween;
+    private Tween _blockedShakeTween;
+    private Tween _blockedColorTween;
     private readonly List<(ParticleSystem particle, ParticleSystemRenderer renderer, Vector3 localPosition)> _smokeEffects = new();
     private bool _usePrefabSmokePositions;
     private Vector2 _smokeRearLocal;
@@ -83,6 +94,9 @@ public class CarControl : MonoBehaviour
         v2_EntrancePos = new Vector2(-1000f, -1000f);
         isParking = false;
         _baseBodyScale = BounceTarget.localScale;
+        _baseBodyLocalPos = BounceTarget.localPosition;
+        if (spriteRenderer_CarBody != null)
+            _baseBodyColor = spriteRenderer_CarBody.color;
         if (spriteRenderer_CarBody != null)
         {
             foreach (Transform child in spriteRenderer_CarBody.transform)
@@ -108,6 +122,12 @@ public class CarControl : MonoBehaviour
         pendingBoundary = null;
         _boardBounceTween?.Kill();
         _boardBounceTween = null;
+        _blockedShakeTween?.Kill();
+        _blockedShakeTween = null;
+        _blockedColorTween?.Kill();
+        _blockedColorTween = null;
+        if (spriteRenderer_CarBody != null)
+            spriteRenderer_CarBody.color = _baseBodyColor;
         foreach (var effect in _smokeEffects)
         {
             if (effect.particle != null)
@@ -171,7 +191,7 @@ public class CarControl : MonoBehaviour
                 GameController.Instance.isUseVipSlot = false;
                 isVipCar = false;
             }
-            transform.position = Vector2.MoveTowards(transform.position, v2_EntrancePos, float_MoveSpeed * Time.deltaTime);
+            transform.position = Vector2.MoveTowards(transform.position, v2_EntrancePos, float_MoveSpeed * exitSpeedMultiplier * Time.deltaTime);
         }
         
         if (((isReadyToExit && isParked) || (isMoving && !isParked && parkingSpace_current != null)) &&
@@ -231,8 +251,11 @@ public class CarControl : MonoBehaviour
                 break;
 
             case Directions.Right:
-                transform.Translate(Vector2.right * Time.deltaTime * float_MoveSpeed, Space.World);
+            {
+                float rightSpeed = isParked ? float_MoveSpeed * exitSpeedMultiplier : float_MoveSpeed;
+                transform.Translate(Vector2.right * Time.deltaTime * rightSpeed, Space.World);
                 break;
+            }
 
             case Directions.Down:
                 transform.Translate(Vector2.down * Time.deltaTime * float_MoveSpeed, Space.World);
@@ -457,8 +480,9 @@ public class CarControl : MonoBehaviour
         parkingSpace_current = FindNextAvailableParkingSpace();
         if(parkingSpace_current == null)
         {
-            // Không có chỗ đỗ trống
-            Debug.Log("🚗 Không có chỗ đỗ trống!");
+            // Không có chỗ đỗ trống -> phản hồi rung + còi + thông báo
+            PlayBlockedFeedback(playSound: true);
+            GameController.Instance?.uiController?.ShowWarningNotification("no parking spots left");
             return;
         }
         isMoving = true;
@@ -496,8 +520,9 @@ public class CarControl : MonoBehaviour
         if (pendingBoundary != null) return;
         if (isBlocked && !HasLeftLot)
         {
-            if (isMoving)
-                SoundManager.Instance?.PlayCarHit();
+            bool wasMoving = isMoving;
+            if (wasMoving)
+                PlayBlockedFeedback(playSound: true);
             isMoving = false;
             // Cập nhật trạng thái bãi xe
             if (parkingSpace_current != null)
@@ -722,6 +747,10 @@ public class CarControl : MonoBehaviour
         if (int_GuestCount >= Capacity && !isFulled)
         {
             SoundManager.Instance?.PlayCarFull();
+            PlayCarFullBounce();
+            TriggerHaptic();
+            Transform badgeAnchor = parkingSpace_current != null ? parkingSpace_current.trans_Canvas : null;
+            GameController.Instance?.uiController?.ShowCarFullBadge(badgeAnchor);
             //isFulled = true;
             BeginExit(); // tách riêng logic rời bãi cho gọn
             foreach (var g in listSpriteRenderer_GuestsOnCar)
@@ -753,6 +782,60 @@ public class CarControl : MonoBehaviour
             {
                 if (target != null) target.localScale = _baseBodyScale;
             });
+    }
+
+    private void PlayCarFullBounce()
+    {
+        Transform target = BounceTarget;
+        if (target == null) return;
+
+        _boardBounceTween?.Kill();
+        target.localScale = _baseBodyScale;
+        _boardBounceTween = target
+            .DOPunchScale(carFullBouncePunch, 0.24f, 6, 0.7f)
+            .SetLink(gameObject)
+            .OnComplete(() => { if (target != null) target.localScale = _baseBodyScale; })
+            .OnKill(() => { if (target != null) target.localScale = _baseBodyScale; });
+    }
+
+    private void PlayBlockedFeedback(bool playSound)
+    {
+        if (playSound)
+            SoundManager.Instance?.PlayCarHit();
+
+        TriggerHaptic();
+
+        Transform target = BounceTarget;
+        if (target != null && target != transform)
+        {
+            _blockedShakeTween?.Kill();
+            target.localPosition = _baseBodyLocalPos;
+            _blockedShakeTween = target
+                .DOShakePosition(blockedShakeDuration, blockedShakeStrength, 16, 90f, false, true)
+                .SetLink(gameObject)
+                .OnComplete(() => { if (target != null) target.localPosition = _baseBodyLocalPos; })
+                .OnKill(() => { if (target != null) target.localPosition = _baseBodyLocalPos; });
+        }
+
+        if (spriteRenderer_CarBody != null)
+        {
+            _blockedColorTween?.Kill();
+            spriteRenderer_CarBody.color = blockedFlashColor;
+            _blockedColorTween = spriteRenderer_CarBody
+                .DOColor(_baseBodyColor, blockedShakeDuration)
+                .SetEase(Ease.OutQuad)
+                .SetLink(gameObject)
+                .OnKill(() => { if (spriteRenderer_CarBody != null) spriteRenderer_CarBody.color = _baseBodyColor; });
+        }
+    }
+
+    private static void TriggerHaptic()
+    {
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+        var dm = GameManager.Instance != null ? GameManager.Instance.dataManager : null;
+        if (dm == null || dm.VibrateAmount > 0.01f)
+            Handheld.Vibrate();
+#endif
     }
 
 // Khi đủ khách → xoay xe, set sprite, nhả chỗ, chạy về Entrance

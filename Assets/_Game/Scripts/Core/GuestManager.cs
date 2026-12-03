@@ -21,6 +21,7 @@ public class GuestManager : MonoBehaviour
     public int[] arrInt_wrongGuestColor = new int[4];
 
     private int int_Guest;
+    private int _totalGuestsInitial;
     private List<Transform> listTrans_slots = new();
 
     public List<Guest> listGuests = new();
@@ -266,6 +267,11 @@ public class GuestManager : MonoBehaviour
 
         int_Guest -= 1;
         GameController.Instance.uiController.text_GuestCount.text = int_Guest.ToString();
+        if (_totalGuestsInitial > 0)
+        {
+            int boarded = Mathf.Clamp(_totalGuestsInitial - int_Guest, 0, _totalGuestsInitial);
+            GameController.Instance.uiController.UpdateLevelProgress(boarded, _totalGuestsInitial, animate: true);
+        }
 
         // Điều kiện thắng (tuỳ game)
         if (car.int_GuestCount >= car.Capacity)
@@ -327,6 +333,7 @@ public class GuestManager : MonoBehaviour
         if (cars == null || cars.Count == 0) return;
 
         // Gom tổng capacity theo màu
+        int_Guest = 0;
         var countByColor = new Dictionary<ObjectColor, int>();
         foreach (var car in cars)
         {
@@ -336,6 +343,8 @@ public class GuestManager : MonoBehaviour
             countByColor[color] += cap;
             int_Guest += cap;
         }
+        _totalGuestsInitial = int_Guest;
+        GameController.Instance?.uiController?.UpdateLevelProgress(0, _totalGuestsInitial, animate: false);
 
         // ✅ Sắp xếp plan “có thể thắng” — spawn theo cụm màu tương ứng với xe
         var plan = new List<ObjectColor>();
