@@ -45,3 +45,11 @@ Every casual button or pill must have **4 depth layers** baked into its 9-slice 
 - Keep primary CTAs inside the lower thumb zone, cleanly spaced above the bottom navigation bar.
 - Disable `Raycast Target` on all decorative icons, shadows, badges, and text labels.
 - Preserve `Safe Area` anchoring and test both `3:4` (`1536x2048`) and `9:16` (`1080x1920`).
+
+## 7. Unity 6 uGUI Batching, Atlas & Asset Rules *(distilled from `scenario-labs/skills`)*
+- **Canvas = rebuild & batch unit:** Split static backgrounds/panels from frequently updated elements (coin counters, timers, animated tabs) into separate sub-canvases. Remove `GraphicRaycaster` from display-only canvases.
+- **Hide without rebuild spikes:** When toggling large UI panels repeatedly, prefer `Canvas.enabled` + `CanvasGroup.interactable` (0 mesh regenerations) over `SetActive` when practical, or isolate popups on their own sub-canvas so toggling does not dirty the parent canvas.
+- **Layout Group discipline:** Avoid `LayoutGroup` / `ContentSizeFitter` on per-frame animated UI. Place `ContentSizeFitter` only at the top of static content trees.
+- **UI Sprite Atlas & Compression:** Use **ASTC 4×4** for crisp UI sprites and **ASTC 6×6** for large backdrop art on Android/iOS (never enable Crunch on ASTC). When packing UI `SpriteAtlas`, **untick Rotation and Tight Packing** so 9-slice borders and icons never rotate or bleed.
+- **Text effect cost:** Stacking uGUI `Shadow` + `Outline` multiplies triangle count (~10×). Use `Outline` selectively on titles and primary CTAs; keep small body labels clean.
+- **Anchor by corner, not center:** Corner HUD elements (`Settings`, `Profile`, `Wallet`) must anchor to their respective screen corners (inside the `Safe Area`) so they never drift off-screen on wide `21:9` or `3:4` aspect ratios.

@@ -46,6 +46,7 @@ If an issue involves multiple scripts, inspect and update **all required call si
 - Follow the style already used in the touched file (brace placement, naming, field grouping, and logging). Avoid large unrelated refactors or mechanical reformatting.
 - Prefer serialized private fields for Inspector-configurable values and clear guard clauses for null/inactive/state conditions.
 - Avoid unnecessary allocations, `Find*` calls, or LINQ inside `Update`/frequent drag callbacks. Cache references when possible.
+- Target **0 B managed `GC.Alloc` per gameplay frame**; avoid per-frame string formatting, closures in hot paths, and unguarded `Debug.Log` calls in release builds. In URP 17 / Unity 6, prefer Material Variants or shared materials over `MaterialPropertyBlock` so SRP Batcher batching stays intact.
 - Subscribe/unsubscribe symmetrically (`OnEnable`/`OnDisable`, or equivalent). Guard against duplicate callbacks, repeated wins, duplicate reward credits, and re-entry.
 - On disable/reset/destroy, stop coroutines, unregister callbacks, and kill owned DOTween animations safely. Do not accidentally kill tweens that belong to other objects/systems.
 - If a tween must play while the game is paused, use DOTween `.SetUpdate(true)` only where intended; preserve existing scaled/unscaled timing behavior.
@@ -71,6 +72,8 @@ If an issue involves multiple scripts, inspect and update **all required call si
 - Do not introduce real monetization/network actions in Editor-only simulations. Explicitly label simulated ad behavior.
 - Never log or expose SDK secrets, dev keys, tokens, keystore passwords, private signing files, or other credentials. Never replace production IDs with test IDs or vice versa without explicit instructions.
 - Changes that could affect Gradle, Android manifest, dependencies XML, R8/ProGuard, keystore, Google Play configuration, or advertising SDK initialization must be highlighted as **Android-build risks**.
+- **Mobile budget & ANR safety** *(distilled from `scenario-labs/skills`)*: Budget for **65% sustained frame time** (~10.8 ms @ 60 fps, ~21.7 ms @ 30 fps) to prevent thermal throttling; never run heavy saves or blocking SDK init inside `OnApplicationPause` or the first scene's `Awake`; use ASTC 4×4 (UI) / 6×6 (default) / 8×8 (large backgrounds) for Android textures, and mono ≤ 22,050 Hz ADPCM (`< 200 KB`) or `Streaming` (`> 400 KB`) for audio.
+- **Idempotent monetization:** Grant rewarded ads only in `OnAdRewarded` (never `OnAdClosed`); validate and grant IAP before `ConfirmPurchase`, deduplicating by transaction ID.
 
 ## 8. Git and asset-specific cautions
 
