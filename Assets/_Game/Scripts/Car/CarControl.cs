@@ -300,6 +300,15 @@ public class CarControl : MonoBehaviour
     private void LateUpdate()
     {
         spriteColliderSync.HandleLateUpdate();
+        KeepVariantBadgesUpright();
+    }
+
+    private void KeepVariantBadgesUpright()
+    {
+        if (_mysteryBadgeObj != null && _mysteryBadgeObj.activeSelf)
+            _mysteryBadgeObj.transform.rotation = Quaternion.identity;
+        if (_lockBadgeObj != null && _lockBadgeObj.activeSelf)
+            _lockBadgeObj.transform.rotation = Quaternion.identity;
     }
     public void SetActiveControl(bool value)
     {
@@ -903,6 +912,7 @@ public class CarControl : MonoBehaviour
         if (_mysteryBadgeObj != null)
         {
             _mysteryBadgeObj.SetActive(true);
+            _mysteryBadgeObj.transform.rotation = Quaternion.identity;
             _mysteryBadgeObj.transform.DOKill();
             _mysteryBadgeObj.transform.localScale = Vector3.one * 0.42f;
             _mysteryBadgeObj.transform.DOScale(Vector3.one * 0.46f, 0.75f)
@@ -1009,6 +1019,7 @@ public class CarControl : MonoBehaviour
         if (_lockBadgeObj != null)
         {
             _lockBadgeObj.SetActive(true);
+            _lockBadgeObj.transform.rotation = Quaternion.identity;
             _lockBadgeObj.transform.DOKill();
             _lockBadgeObj.transform.localScale = Vector3.one * 0.46f;
             _lockBadgeObj.transform.DOScale(Vector3.one * 0.50f, 0.85f)

@@ -136,11 +136,11 @@ MonoBehaviour:
     ObjectColor_car: 7
   cones:
   - key: cone
-    position: {x: 0.74, y: 1.72, z: 0}
+    position: {x: 0.74, y: 2.06, z: 0}
     count: 4
     coneColor: 7
   - key: cone
-    position: {x: -0.74, y: 1.72, z: 0}
+    position: {x: -0.74, y: 2.06, z: 0}
     count: 4
     coneColor: 1
   garages: []

@@ -27,7 +27,7 @@ MonoBehaviour:
     facing: 0
     ObjectColor_car: 5
   - key: carsmall
-    position: {x: -5.18, y: -4.0, z: 0}
+    position: {x: -5.18, y: -4, z: 0}
     facing: 0
     ObjectColor_car: 5
   - key: carsmall
@@ -63,7 +63,7 @@ MonoBehaviour:
     facing: 0
     ObjectColor_car: 9
   - key: carsmall
-    position: {x: -2.22, y: -4.0, z: 0}
+    position: {x: -2.22, y: -4, z: 0}
     facing: 0
     ObjectColor_car: 9
   - key: carsmall
@@ -111,7 +111,7 @@ MonoBehaviour:
     facing: 0
     ObjectColor_car: 6
   - key: carsmall
-    position: {x: 0.74, y: -4.0, z: 0}
+    position: {x: 0.74, y: -4, z: 0}
     facing: 0
     ObjectColor_car: 6
   - key: carsmall
@@ -123,7 +123,7 @@ MonoBehaviour:
     facing: 0
     ObjectColor_car: 6
   - key: carmedium
-    position: {x: 2.22, y: -0.08, z: 0}
+    position: {x: 2.22, y: -0.080000006, z: 0}
     facing: 0
     ObjectColor_car: 9
   - key: carsmall
@@ -155,7 +155,7 @@ MonoBehaviour:
     facing: 0
     ObjectColor_car: 3
   - key: carsmall
-    position: {x: 3.7, y: -4.0, z: 0}
+    position: {x: 3.7, y: -4, z: 0}
     facing: 0
     ObjectColor_car: 3
   - key: carsmall
@@ -176,19 +176,19 @@ MonoBehaviour:
     ObjectColor_car: 5
   cones:
   - key: cone
-    position: {x: 0.74, y: 1.72, z: 0}
+    position: {x: 0.74, y: 1.956, z: 0}
     count: 4
     coneColor: 7
   - key: cone
-    position: {x: -0.74, y: 1.44, z: 0}
+    position: {x: -0.74, y: 1.676, z: 0}
     count: 4
     coneColor: 1
   - key: cone
-    position: {x: -2.22, y: 1.72, z: 0}
+    position: {x: -2.22, y: 1.956, z: 0}
     count: 4
     coneColor: 7
   - key: cone
-    position: {x: 2.22, y: 1.44, z: 0}
+    position: {x: 2.22, y: 1.676, z: 0}
     count: 4
     coneColor: 1
   garages: []

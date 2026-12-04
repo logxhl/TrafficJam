@@ -31,7 +31,7 @@ MonoBehaviour:
     facing: 1
     ObjectColor_car: 9
   - key: carsmall
-    position: {x: -5.18, y: -4.0, z: 0}
+    position: {x: -5.18, y: -4, z: 0}
     facing: 0
     ObjectColor_car: 5
   - key: carsmall
@@ -55,7 +55,7 @@ MonoBehaviour:
     facing: 0
     ObjectColor_car: 8
   - key: carsmall
-    position: {x: -3.7, y: -4.0, z: 0}
+    position: {x: -3.7, y: -4, z: 0}
     facing: 0
     ObjectColor_car: 8
   - key: carsmall
@@ -79,7 +79,7 @@ MonoBehaviour:
     facing: 0
     ObjectColor_car: 8
   - key: carsmall
-    position: {x: -2.22, y: -4.0, z: 0}
+    position: {x: -2.22, y: -4, z: 0}
     facing: 0
     ObjectColor_car: 8
   - key: carsmall
@@ -103,7 +103,7 @@ MonoBehaviour:
     facing: 0
     ObjectColor_car: 2
   - key: carsmall
-    position: {x: -0.74, y: -4.0, z: 0}
+    position: {x: -0.74, y: -4, z: 0}
     facing: 0
     ObjectColor_car: 2
   - key: carsmall
@@ -127,7 +127,7 @@ MonoBehaviour:
     facing: 0
     ObjectColor_car: 6
   - key: carsmall
-    position: {x: 0.74, y: -4.0, z: 0}
+    position: {x: 0.74, y: -4, z: 0}
     facing: 0
     ObjectColor_car: 6
   - key: carsmall
@@ -151,7 +151,7 @@ MonoBehaviour:
     facing: 0
     ObjectColor_car: 6
   - key: carsmall
-    position: {x: 2.22, y: -4.0, z: 0}
+    position: {x: 2.22, y: -4, z: 0}
     facing: 0
     ObjectColor_car: 6
   - key: carsmall
@@ -175,7 +175,7 @@ MonoBehaviour:
     facing: 0
     ObjectColor_car: 6
   - key: carsmall
-    position: {x: 3.7, y: -4.0, z: 0}
+    position: {x: 3.7, y: -4, z: 0}
     facing: 0
     ObjectColor_car: 6
   - key: carsmall
@@ -195,21 +195,21 @@ MonoBehaviour:
     facing: 2
     ObjectColor_car: 9
   - key: carsmall
-    position: {x: 5.18, y: -4.0, z: 0}
+    position: {x: 5.18, y: -4, z: 0}
     facing: 0
     ObjectColor_car: 5
   cones:
   - key: cone
-    position: {x: -0.74, y: 0.32, z: 0}
+    position: {x: -0.74, y: 0.48, z: 0}
     count: 12
     coneColor: 7
   - key: cone
-    position: {x: 0.74, y: 0.32, z: 0}
+    position: {x: 0.74, y: 0.48, z: 0}
     count: 8
     coneColor: 1
   garages:
   - key: garagetop
-    position: {x: 6.15, y: -8.0, z: 0}
+    position: {x: 6.15, y: -8, z: 0}
     overridePresetCars: 1
     cars:
     - size: 0

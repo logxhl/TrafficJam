@@ -90,6 +90,7 @@ public class UIController : MonoBehaviour
     private readonly Queue<BoosterType> _pendingUnlockPopups = new Queue<BoosterType>();
     private Button _returnHomeButton;
     private readonly List<UnityEngine.UI.Button> _soundButtons = new List<UnityEngine.UI.Button>();
+    private Sequence _winCoinSequence;
 
     private void OnEnable()
     {
@@ -102,6 +103,8 @@ public class UIController : MonoBehaviour
 
     private void OnDisable()
     {
+        _winCoinSequence?.Kill();
+        _winCoinSequence = null;
         _progressFillTween?.Kill();
         _progressFillTween = null;
         _progressPunchTween?.Kill();
@@ -134,6 +137,17 @@ public class UIController : MonoBehaviour
         // GameManager.Instance.maxAdsManager.trans_GameplayUIBottomRoot = trans_GameplayUIBottomRoot;
         ResolveBoosterUIRefs();
         EnsureBoosterTutorial();
+        if (obj_LosePanel != null && obj_LosePanel.transform.Find("Lose/LoseCard") != null &&
+            obj_LosePanel.transform.Find("Lose/icon_lose") != null &&
+            obj_LosePanel.transform.Find("Lose/label_Lose") != null &&
+            obj_LosePanel.transform.Find("Lose/Text_Lose") != null &&
+            obj_LosePanel.transform.Find("Lose/Button_Replay") != null)
+        {
+            var sequencer = obj_LosePanel.GetComponent<AnimationSequencerController>();
+            if (sequencer != null) sequencer.enabled = false;
+            if (obj_LosePanel.GetComponent<LosePopupAnimation>() == null)
+                obj_LosePanel.AddComponent<LosePopupAnimation>();
+        }
     }
 
     private void EnsureBoosterTutorial()
@@ -234,6 +248,101 @@ public class UIController : MonoBehaviour
     {
         text_TotalEarnings.text = GameController.Instance.int_TotalCoinsEarnedThisLevel.ToString("N0");
         OpenPopup(obj_WinPanel);
+    }
+
+    public bool PlayWinCoinFlight(System.Action onComplete, System.Action onCancel)
+    {
+        if (obj_WinPanel == null || !obj_WinPanel.activeInHierarchy ||
+            text_TotalEarnings == null || text_CoinCount == null ||
+            GameController.Instance.int_TotalCoinsEarnedThisLevel <= 0)
+            return false;
+
+        var source = text_TotalEarnings.transform.parent.Find("RewardCoin")?.GetComponent<UnityEngine.UI.Image>();
+        var layer = obj_WinPanel.transform as RectTransform;
+        var sourceCanvas = source != null ? source.canvas : null;
+        var targetCanvas = text_CoinCount.canvas;
+        var layerCanvas = obj_WinPanel.GetComponentInParent<Canvas>();
+        if (source == null || source.sprite == null || layer == null ||
+            sourceCanvas == null || targetCanvas == null || layerCanvas == null)
+            return false;
+
+        Camera sourceCamera = sourceCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : sourceCanvas.worldCamera;
+        Camera targetCamera = targetCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : targetCanvas.worldCamera;
+        Camera layerCamera = layerCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : layerCanvas.worldCamera;
+        Vector2 startScreen = RectTransformUtility.WorldToScreenPoint(sourceCamera, source.rectTransform.position);
+        var target = text_CoinCount.rectTransform.parent as RectTransform;
+        Vector3 targetPosition = target != null
+            ? target.TransformPoint(new Vector3(-target.rect.width * 0.3f, 0f, 0f))
+            : text_CoinCount.rectTransform.position;
+        Vector2 endScreen = RectTransformUtility.WorldToScreenPoint(targetCamera, targetPosition);
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(layer, startScreen, layerCamera, out Vector2 start) ||
+            !RectTransformUtility.ScreenPointToLocalPointInRectangle(layer, endScreen, layerCamera, out Vector2 end))
+            return false;
+
+        var button = obj_WinPanel.GetComponentInChildren<UnityEngine.UI.Button>(true);
+        if (button != null) button.interactable = false;
+
+        var container = new GameObject("WinCoinFlight", typeof(RectTransform));
+        var containerRect = (RectTransform)container.transform;
+        containerRect.SetParent(layer, false);
+        containerRect.anchorMin = containerRect.anchorMax = layer.pivot;
+        containerRect.anchoredPosition = Vector2.zero;
+        containerRect.SetAsLastSibling();
+
+        const int coinCount = 8;
+        bool completed = false;
+        var sequence = DOTween.Sequence().SetUpdate(true).SetLink(obj_WinPanel, LinkBehaviour.KillOnDisable);
+        _winCoinSequence = sequence;
+
+        for (int i = 0; i < coinCount; i++)
+        {
+            var coin = new GameObject("Coin", typeof(RectTransform), typeof(CanvasRenderer), typeof(UnityEngine.UI.Image));
+            coin.layer = obj_WinPanel.layer;
+            var image = coin.GetComponent<UnityEngine.UI.Image>();
+            image.sprite = source.sprite;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+
+            var rect = image.rectTransform;
+            rect.SetParent(containerRect, false);
+            rect.sizeDelta = new Vector2(64f, 64f);
+            rect.anchoredPosition = start;
+            rect.localScale = Vector3.zero;
+
+            float angle = i * (Mathf.PI * 2f / coinCount);
+            Vector2 restingPosition = start + new Vector2(Mathf.Cos(angle) * 105f, Mathf.Sin(angle) * 70f);
+            sequence.Insert(0f, rect.DOScale(1f, 0.22f).SetEase(Ease.OutBack));
+            sequence.Insert(0f, rect.DOAnchorPos(restingPosition, 0.22f).SetEase(Ease.OutQuad));
+
+            var flight = DOTween.Sequence();
+            Vector2 bend = Vector2.Lerp(restingPosition, end, 0.5f) + new Vector2(-80f, 0f);
+            flight.Append(DOTween.To(() => 0f, value =>
+            {
+                float inverse = 1f - value;
+                rect.anchoredPosition = inverse * inverse * restingPosition +
+                    2f * inverse * value * bend + value * value * end;
+            }, 1f, 0.65f).SetEase(Ease.InQuad));
+            flight.Join(rect.DOScale(0.55f, 0.65f).SetEase(Ease.InQuad));
+            flight.AppendCallback(() => coin.SetActive(false));
+            sequence.Insert(0.72f + i * 0.1f, flight);
+        }
+
+        sequence.OnComplete(() =>
+        {
+            completed = true;
+            onComplete?.Invoke();
+        });
+        sequence.OnKill(() =>
+        {
+            _winCoinSequence = null;
+            if (container != null) Destroy(container);
+            if (!completed)
+            {
+                if (button != null) button.interactable = true;
+                onCancel?.Invoke();
+            }
+        });
+        return true;
     }
     public void ShowRevivePanel()
     {

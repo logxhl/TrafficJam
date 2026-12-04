@@ -33,6 +33,7 @@ public class GameController : MonoBehaviour
     private float _idleTimer;
     private bool _hintActive;
     private CarControl _hintCar;
+    private bool _isAdvancingLevel;
 
     private void OnEnable()
     {
@@ -231,6 +232,22 @@ public class GameController : MonoBehaviour
     }
 
     public void NextLevel()
+    {
+        if (_isAdvancingLevel) return;
+        _isAdvancingLevel = true;
+
+        if (isWin && uiController != null && uiController.PlayWinCoinFlight(CompleteNextLevel, CancelNextLevel))
+            return;
+
+        CompleteNextLevel();
+    }
+
+    private void CancelNextLevel()
+    {
+        _isAdvancingLevel = false;
+    }
+
+    private void CompleteNextLevel()
     {
         Time.timeScale = 1f;
         DataManager.Ins.NextLevel(runtimeLevelBuilder.level.Count);
