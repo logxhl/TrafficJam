@@ -476,7 +476,7 @@ public sealed class HomeController : MonoBehaviour
             var glow = new GameObject("Reward Glow", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
             var image = glow.GetComponent<Image>();
             image.sprite = rewardGlowSprite;
-            image.color = new Color(1f, 1f, 1f, 0.6f);
+            image.color = new Color(1f, 1f, 1f, 0.5f);
             image.raycastTarget = false;
             rewardGlow = image.rectTransform;
             rewardGlow.SetParent(rewardGlowMask, false);
