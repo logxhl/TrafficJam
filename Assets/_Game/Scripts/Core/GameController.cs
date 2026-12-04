@@ -219,7 +219,7 @@ public class GameController : MonoBehaviour
         }
 
         uiController.animationSequencerController_Notification.OnFinishedEvent.AddListener(once);
-        uiController.txt_Notification.text = "out of slots";
+        GameLanguage.Apply(uiController.txt_Notification, "out of slots");
         uiController.obj_NotificationPanel.SetActive(false);
         UIController.OpenPopup(uiController.obj_NotificationPanel);
     }

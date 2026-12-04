@@ -90,7 +90,13 @@ public sealed class HomeController : MonoBehaviour
     [SerializeField] private RectTransform soundToggleIcon;
     [SerializeField] private Sprite toggleOnSprite;
     [SerializeField] private Sprite toggleOffSprite;
+    [SerializeField] private Sprite musicOnIconSprite;
+    [SerializeField] private Sprite musicOffIconSprite;
+    [SerializeField] private Sprite soundOnIconSprite;
+    [SerializeField] private Sprite soundOffIconSprite;
     [SerializeField] private Text languageText;
+    [SerializeField] private Sprite langRowSelectedSprite;
+    [SerializeField] private Sprite langRowUnselectedSprite;
 
     public enum PopupAnimStyle
     {
@@ -120,6 +126,11 @@ public sealed class HomeController : MonoBehaviour
     private Rect lastSafeArea;
     private Vector2Int lastScreenSize;
     private bool rewardWasAvailable;
+    private RectTransform languagePopup;
+    private readonly Image[] languageRows = new Image[SupportedLanguages.Length];
+    private readonly Image[] languageMarks = new Image[SupportedLanguages.Length];
+    private readonly Text[] languageChoices = new Text[SupportedLanguages.Length];
+    private readonly Dictionary<Text, (string Text, Font Font)> homeLanguageLabels = new Dictionary<Text, (string, Font)>();
     private RectTransform rewardGlow;
     private RectTransform rewardGlowMask;
 
@@ -141,7 +152,12 @@ public sealed class HomeController : MonoBehaviour
             yield return manager.InitializeAsync();
 
         data = manager.dataManager;
-        levelText.text = $"LEVEL {data.CurrentDisplayLevel}";
+        foreach (var label in FindObjectsByType<Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            if (label.gameObject.scene == gameObject.scene && label.GetComponentInParent<InputField>(true) == null)
+                homeLanguageLabels[label] = (label.text, label.font);
+        }
+        ApplyHomeLanguage();
         RefreshHome();
         homeControls.interactable = true;
 
@@ -190,7 +206,7 @@ public sealed class HomeController : MonoBehaviour
         profileText.text = string.IsNullOrWhiteSpace(data.PlayerName) ? "You" : data.PlayerName;
         coinText.text = $"{data.Coin:N0}";
         if (rewardText != null)
-            rewardText.text = rewardWasAvailable ? "DAILY GIFT • READY" : "DAILY GIFT";
+            GameLanguage.Apply(rewardText, rewardWasAvailable ? "DAILY GIFT • READY" : "DAILY GIFT");
         homeAvatar.uvRect = avatarPreviews[AvatarIndex].uvRect;
         ApplyFrameVisual(homeFrame, FrameIndex);
     }
@@ -228,14 +244,14 @@ public sealed class HomeController : MonoBehaviour
     public void ShowShop()
     {
         PlayClick();
-        comingSoonTitle.text = "SHOP";
+        GameLanguage.Apply(comingSoonTitle, "SHOP");
         SwitchPage(shopTab);
     }
 
     public void ShowRank()
     {
         PlayClick();
-        comingSoonTitle.text = "RANK";
+        GameLanguage.Apply(comingSoonTitle, "RANK");
         SwitchPage(rankTab);
     }
 
@@ -432,7 +448,7 @@ public sealed class HomeController : MonoBehaviour
         int next = data.DailyRewardIndex;
         int done = next == 0 && !available ? data.DailyRewardDays : next;
         if (deliveryText != null)
-            deliveryText.text = available ? "Collect today's reward!" : "Next reward at 00:00 UTC";
+            GameLanguage.Apply(deliveryText, available ? "Collect today's reward!" : "Next reward at 00:00 UTC");
 
         for (int i = 0; i < rewardCards.Length; i++)
         {
@@ -450,12 +466,12 @@ public sealed class HomeController : MonoBehaviour
             if (rewardLabels != null && i < rewardLabels.Length && rewardLabels[i] != null)
             {
                 rewardLabels[i].gameObject.SetActive(!claimed || !hasBadge);
-                rewardLabels[i].text = claimed ? "Collected" : GetShortRewardLabel(i);
+                GameLanguage.Apply(rewardLabels[i], claimed ? "Collected" : GetShortRewardLabel(i));
             }
         }
 
         claimButton.interactable = available;
-        claimText.text = available ? "CLAIM" : "CLAIMED";
+        GameLanguage.Apply(claimText, available ? "CLAIM" : "CLAIMED");
         RefreshRewardGlow(available ? next : -1);
     }
 
@@ -510,7 +526,7 @@ public sealed class HomeController : MonoBehaviour
     {
         PlayClick();
         OpenPopup(settingsPopup);
-        RefreshSettings(animate: false);
+        RefreshSettings();
     }
 
     public void ToggleMusic()
@@ -521,7 +537,7 @@ public sealed class HomeController : MonoBehaviour
             SoundManager.Instance.SetMusicVolume(value);
         else
             SaveAudioPreference("Music", value);
-        RefreshSettings(animate: true);
+        RefreshSettings(animateMusic: true, animateSound: false);
     }
 
     public void ToggleSound()
@@ -532,17 +548,101 @@ public sealed class HomeController : MonoBehaviour
             SoundManager.Instance.SetSFXVolume(value);
         else
             SaveAudioPreference("SFX", value);
-        RefreshSettings(animate: true);
+        RefreshSettings(animateMusic: false, animateSound: true);
     }
 
     public void CycleLanguage()
     {
         PlayClick();
-        int current = Mathf.Clamp(PlayerPrefs.GetInt("Language", 0), 0, SupportedLanguages.Length - 1);
-        int next = (current + 1) % SupportedLanguages.Length;
-        PlayerPrefs.SetInt("Language", next);
+        if (languagePopup == null && !BindLanguagePopup()) return;
+        GameLanguage.Apply(languagePopup.Find("Language Card/Title/Label").GetComponent<Text>(), "LANGUAGE");
+
+        languagePopup.SetAsLastSibling();
+        languagePopup.gameObject.SetActive(true);
+        int current = GameLanguage.Index;
+        for (int i = 0; i < languageRows.Length; i++)
+        {
+            bool selected = i == current;
+            Sprite rowSprite = selected ? langRowSelectedSprite : langRowUnselectedSprite;
+            if (rowSprite != null)
+            {
+                languageRows[i].sprite = rowSprite;
+                languageRows[i].type = Image.Type.Sliced;
+                languageRows[i].color = Color.white;
+            }
+            else
+            {
+                languageRows[i].color = selected
+                    ? new Color32(88, 105, 219, 255) : new Color32(220, 220, 253, 255);
+            }
+
+            languageChoices[i].color = selected ? Color.white : new Color32(50, 35, 130, 255);
+            Outline choiceOutline = languageChoices[i].GetComponent<Outline>();
+            if (choiceOutline != null)
+            {
+                choiceOutline.enabled = selected;
+            }
+            languageMarks[i].gameObject.SetActive(selected);
+        }
+
+        Transform card = languagePopup.Find("Language Card");
+        if (card != null)
+        {
+            card.DOKill(false);
+            card.localScale = new Vector3(0.86f, 0.86f, 1f);
+            card.DOScale(Vector3.one, 0.24f).SetEase(Ease.OutBack).SetUpdate(true);
+        }
+    }
+
+    private bool BindLanguagePopup()
+    {
+        var popup = settingsPopup.transform.Find("Language Popup") as RectTransform;
+        if (popup == null) return false;
+
+        var card = popup.Find("Language Card");
+        card.Find("Close").GetComponent<Button>().onClick.AddListener(() =>
+        {
+            PlayClick();
+            popup.gameObject.SetActive(false);
+        });
+
+        for (int i = 0; i < SupportedLanguages.Length; i++)
+        {
+            int index = i;
+            var row = card.Find(SupportedLanguages[i]);
+            languageRows[i] = row.GetComponent<Image>();
+            languageChoices[i] = row.Find("Label").GetComponent<Text>();
+            languageMarks[i] = row.Find("Marker/Selected").GetComponent<Image>();
+            row.GetComponent<Button>().onClick.AddListener(() => SelectLanguage(index));
+        }
+
+        languagePopup = popup;
+        return true;
+    }
+
+    private void SelectLanguage(int index)
+    {
+        PlayClick();
+        PlayerPrefs.SetInt("Language", index);
         PlayerPrefs.Save();
-        RefreshSettings(animate: false);
+        languagePopup.gameObject.SetActive(false);
+        ApplyHomeLanguage();
+        RefreshHome();
+        RefreshRewards();
+        RefreshSettings();
+    }
+
+    private void ApplyHomeLanguage()
+    {
+        foreach (var entry in homeLanguageLabels)
+        {
+            if (entry.Key != null)
+            {
+                entry.Key.font = entry.Value.Font;
+                GameLanguage.Apply(entry.Key, entry.Value.Text);
+            }
+        }
+        GameLanguage.Apply(levelText, $"LEVEL {data.CurrentDisplayLevel}");
     }
 
     private static void SaveAudioPreference(string key, float value)
@@ -551,75 +651,70 @@ public sealed class HomeController : MonoBehaviour
         PlayerPrefs.Save();
     }
 
-    private void RefreshSettings(bool animate = false)
+    private void RefreshSettings(bool animateMusic = false, bool animateSound = false)
     {
         bool musicOn = PlayerPrefs.GetFloat("Music", 1f) > .01f;
         bool soundOn = PlayerPrefs.GetFloat("SFX", 1f) > .01f;
 
         if (musicText != null)
-            musicText.text = musicOn ? "MUSIC   /   ON" : "MUSIC   /   OFF";
+            GameLanguage.Apply(musicText, musicOn ? "MUSIC   /   ON" : "MUSIC   /   OFF");
         if (soundText != null)
-            soundText.text = soundOn ? "SOUND   /   ON" : "SOUND   /   OFF";
+            GameLanguage.Apply(soundText, soundOn ? "SOUND   /   ON" : "SOUND   /   OFF");
 
-        ApplySettingsToggleVisual(musicToggleTrack, musicToggleKnob, musicToggleIcon, musicOn, animate);
-        ApplySettingsToggleVisual(soundToggleTrack, soundToggleKnob, soundToggleIcon, soundOn, animate);
+        ApplySettingsButtonVisual(musicToggleTrack, musicToggleIcon, musicOnIconSprite, musicOffIconSprite, musicOn, animateMusic);
+        ApplySettingsButtonVisual(soundToggleTrack, soundToggleIcon, soundOnIconSprite, soundOffIconSprite, soundOn, animateSound);
 
         if (languageText != null)
         {
             int langIndex = Mathf.Clamp(PlayerPrefs.GetInt("Language", 0), 0, SupportedLanguages.Length - 1);
+            if (homeLanguageLabels.TryGetValue(languageText, out var original) &&
+                original.Font != null && (langIndex == 0 || original.Font.name.Contains("Baloo")))
+                languageText.font = original.Font;
+            else if (langIndex != 0 && (languageText.font == null || !languageText.font.name.Contains("Baloo")))
+                languageText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             languageText.text = SupportedLanguages[langIndex];
         }
     }
 
-    private void ApplySettingsToggleVisual(Image track, RectTransform knob, RectTransform icon, bool isOn, bool animate)
+    private void ApplySettingsButtonVisual(Image buttonFace, RectTransform icon, Sprite onIcon, Sprite offIcon, bool isOn, bool animate)
     {
-        if (track != null)
+        if (buttonFace == null) return;
+
+        if (toggleOnSprite != null)
+            buttonFace.sprite = toggleOnSprite;
+        buttonFace.color = Color.white;
+
+        if (animate && buttonFace.transform.parent != null)
         {
-            Sprite targetSprite = isOn ? toggleOnSprite : toggleOffSprite;
-            if (targetSprite != null)
-            {
-                track.sprite = targetSprite;
-                track.color = Color.white;
-            }
+            Transform btnRoot = buttonFace.transform.parent;
+            btnRoot.DOKill(false);
+            btnRoot.localScale = Vector3.one;
+            btnRoot.DOPunchScale(new Vector3(0.08f, -0.08f, 0f), 0.22f, 6, 0.6f).SetUpdate(true);
         }
 
-        if (knob != null)
+        if (icon != null && icon.TryGetComponent<Image>(out var iconImage))
         {
-            knob.DOKill();
-            float targetX = isOn ? 0.74f : 0.26f;
-            float halfW = (knob.anchorMax.x - knob.anchorMin.x) * 0.5f;
-            float minY = knob.anchorMin.y;
-            float maxY = knob.anchorMax.y;
-            if (animate)
-            {
-                float curX = (knob.anchorMin.x + knob.anchorMax.x) * 0.5f;
-                DOTween.To(() => curX, x =>
-                {
-                    curX = x;
-                    knob.anchorMin = new Vector2(x - halfW, minY);
-                    knob.anchorMax = new Vector2(x + halfW, maxY);
-                }, targetX, 0.18f).SetEase(Ease.OutBack).SetUpdate(true).SetTarget(knob);
-            }
-            else
-            {
-                knob.anchorMin = new Vector2(targetX - halfW, minY);
-                knob.anchorMax = new Vector2(targetX + halfW, maxY);
-            }
-        }
-
-        if (icon != null)
-        {
-            float iconX = isOn ? 0.30f : 0.70f;
-            float halfW = (icon.anchorMax.x - icon.anchorMin.x) * 0.5f;
-            icon.anchorMin = new Vector2(iconX - halfW, icon.anchorMin.y);
-            icon.anchorMax = new Vector2(iconX + halfW, icon.anchorMax.y);
+            Sprite targetIcon = isOn ? onIcon : offIcon;
+            if (targetIcon != null)
+                iconImage.sprite = targetIcon;
+            iconImage.color = Color.white;
         }
     }
 
     private void OnDisable()
     {
-        if (musicToggleKnob != null) musicToggleKnob.DOKill();
-        if (soundToggleKnob != null) soundToggleKnob.DOKill();
+        if (musicToggleTrack != null)
+        {
+            musicToggleTrack.DOKill();
+            if (musicToggleTrack.transform.parent != null)
+                musicToggleTrack.transform.parent.DOKill(false);
+        }
+        if (soundToggleTrack != null)
+        {
+            soundToggleTrack.DOKill();
+            if (soundToggleTrack.transform.parent != null)
+                soundToggleTrack.transform.parent.DOKill(false);
+        }
         KillPopupTween();
     }
 
@@ -652,6 +747,7 @@ public sealed class HomeController : MonoBehaviour
 
     private void ClosePopup(bool animate = false)
     {
+        if (languagePopup != null) languagePopup.gameObject.SetActive(false);
         KillPopupTween();
 
         if (!animate || openPopup == null || !openPopup.activeInHierarchy)
@@ -953,5 +1049,60 @@ public sealed class HomeController : MonoBehaviour
     private static void PlayClick()
     {
         SoundManager.Instance?.PlayButtonClick();
+    }
+}
+
+internal static class GameLanguage
+{
+    private static readonly Dictionary<string, string> Vietnamese = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase)
+    {
+        { "SET", "CÀI ĐẶT" }, { "Settings", "CÀI ĐẶT" }, { "LANGUAGE", "NGÔN NGỮ" },
+        { "Language:", "Ngôn ngữ:" }, { "Music:", "Nhạc:" }, { "Sound:", "Âm thanh:" },
+        { "MUSIC", "NHẠC" }, { "SOUND", "ÂM THANH" }, { "VIBRATION", "RUNG" },
+        { "MUSIC   /   ON", "NHẠC   /   BẬT" }, { "MUSIC   /   OFF", "NHẠC   /   TẮT" },
+        { "SOUND   /   ON", "ÂM THANH   /   BẬT" }, { "SOUND   /   OFF", "ÂM THANH   /   TẮT" },
+        { "PROFILE", "HỒ SƠ" }, { "SAVE NAME", "LƯU TÊN" }, { "ICON", "ẢNH ĐẠI DIỆN" },
+        { "FRAME", "KHUNG" }, { "SHOP", "CỬA HÀNG" }, { "HOME", "TRANG CHỦ" },
+        { "RANK", "XẾP HẠNG" }, { "PLAY", "CHƠI" }, { "Coming Soon", "Sắp ra mắt" },
+        { "COASTAL DEPOT", "BẾN XE VEN BIỂN" }, { "LEFT", "CÒN LẠI" },
+        { "DAILY GIFT • READY", "QUÀ NGÀY • CÓ THỂ NHẬN" }, { "DAILY GIFT", "QUÀ HẰNG NGÀY" },
+        { "Daily Check-In", "ĐIỂM DANH" }, { "DAILY REWARD", "QUÀ HẰNG NGÀY" },
+        { "Collect today's depot delivery", "Nhận quà hôm nay" },
+        { "Collect today's reward!", "Nhận quà hôm nay!" },
+        { "Next reward at 00:00 UTC", "Quà tiếp theo lúc 00:00 UTC" },
+        { "CLAIM", "NHẬN" }, { "CLAIMED", "ĐÃ NHẬN" }, { "Collected", "Đã nhận" },
+        { "NEXT", "TIẾP TỤC" }, { "REPLAY", "CHƠI LẠI" }, { "YES", "ĐỒNG Ý" },
+        { "USE", "DÙNG" }, { "GET IT", "NHẬN NGAY" }, { "FREE", "MIỄN PHÍ" },
+        { "You're almost there!", "Bạn sắp làm được rồi!" },
+        { "Ready to try this level again?", "Bạn muốn chơi lại màn này?" },
+        { "Oops, Full Load", "HẾT CHỖ ĐỖ RỒI!" }, { "Out of slots", "Hết chỗ đỗ" },
+        { "no parking spots left", "Không còn chỗ đỗ" },
+        { "only one spot left", "Chỉ còn một chỗ đỗ" },
+        { "Tap anywhere to close", "Chạm bất kỳ đâu để đóng" },
+        { "RETURN TO HOME", "VỀ TRANG CHỦ" },
+        { "RESTORE PURCHASE", "KHÔI PHỤC GIAO DỊCH" },
+        { "PRIVACY POLICY", "CHÍNH SÁCH RIÊNG TƯ" }, { "TERMS OF USE", "ĐIỀU KHOẢN SỬ DỤNG" }
+    };
+
+    public static int Index => Mathf.Clamp(PlayerPrefs.GetInt("Language", 0), 0, 1);
+
+    public static string Translate(string source)
+    {
+        if (Index == 0 || string.IsNullOrEmpty(source)) return source;
+        if (Vietnamese.TryGetValue(source, out string translation)) return translation;
+        if (source.StartsWith("LEVEL ", System.StringComparison.OrdinalIgnoreCase))
+            return "MÀN " + source.Substring(6);
+        if (source.StartsWith("DAY ", System.StringComparison.OrdinalIgnoreCase))
+            return "NGÀY " + source.Substring(4);
+        return source;
+    }
+
+    public static void Apply(Text label, string source)
+    {
+        if (label == null) return;
+        string value = Translate(source);
+        if (value != source && (label.font == null || !label.font.name.Contains("Baloo")))
+            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        label.text = value;
     }
 }

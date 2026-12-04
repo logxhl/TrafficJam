@@ -135,6 +135,14 @@ public class UIController : MonoBehaviour
     public void HandleAwake()
     {
         // GameManager.Instance.maxAdsManager.trans_GameplayUIBottomRoot = trans_GameplayUIBottomRoot;
+        if (GameLanguage.Index != 0)
+        {
+            foreach (var label in FindObjectsByType<Text>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (label.gameObject.scene == gameObject.scene)
+                    GameLanguage.Apply(label, label.text);
+            }
+        }
         ResolveBoosterUIRefs();
         EnsureBoosterTutorial();
         if (obj_LosePanel != null && obj_LosePanel.transform.Find("Lose/LoseCard") != null &&
@@ -240,7 +248,7 @@ public class UIController : MonoBehaviour
     }
     public void UpdateLevelTextDisplay(int count)
     {
-        text_LevelIndex.text = "Level " + (count + 1);
+        GameLanguage.Apply(text_LevelIndex, "Level " + (count + 1));
     }
 
     // win/lose/revive panels
@@ -609,7 +617,7 @@ public class UIController : MonoBehaviour
     public void ShowWarningNotification(string customMessage = null)
     {
         if (txt_Notification != null)
-            txt_Notification.text = string.IsNullOrEmpty(customMessage) ? "only one spot left" : customMessage;
+            GameLanguage.Apply(txt_Notification, string.IsNullOrEmpty(customMessage) ? "only one spot left" : customMessage);
         OpenPopup(obj_NotificationPanel);
     }
 
