@@ -73,6 +73,7 @@ public sealed class HomeController : MonoBehaviour
     [SerializeField] private Text[] rewardLabels;
     [SerializeField] private GameObject[] rewardIcons;
     [SerializeField] private GameObject[] rewardClaimedBadges;
+    [SerializeField] private Sprite rewardGlowSprite;
     [SerializeField] private Color availableColor = new Color32(114, 137, 255, 255);
     [SerializeField] private Color collectedColor = new Color32(156, 122, 255, 255);
     [SerializeField] private Color defaultColor = new Color32(174, 178, 198, 255);
@@ -119,6 +120,8 @@ public sealed class HomeController : MonoBehaviour
     private Rect lastSafeArea;
     private Vector2Int lastScreenSize;
     private bool rewardWasAvailable;
+    private RectTransform rewardGlow;
+    private RectTransform rewardGlowMask;
 
     private int AvatarIndex => Mathf.Clamp(data.gameSave.profileAvatar, 0, avatarPreviews.Length - 1);
     private int FrameIndex => Mathf.Clamp(data.gameSave.profileFrame, 0, frameSwatches.Length - 1);
@@ -153,6 +156,15 @@ public sealed class HomeController : MonoBehaviour
     private void Update()
     {
         UpdateSafeArea();
+        if (rewardGlow != null && rewardGlow.gameObject.activeInHierarchy)
+        {
+            // The popup can open before its card layout has a valid size.
+            Vector2 size = Vector2.one * (rewardGlowMask.rect.size.magnitude * 0.96f);
+            if (rewardGlow.sizeDelta != size)
+                rewardGlow.sizeDelta = size;
+            rewardGlow.Rotate(0f, 0f, -55f * Time.unscaledDeltaTime);
+        }
+
         if (data == null || rewardWasAvailable == data.CanClaimDailyReward) return;
 
         RefreshHome();
@@ -444,6 +456,44 @@ public sealed class HomeController : MonoBehaviour
 
         claimButton.interactable = available;
         claimText.text = available ? "CLAIM" : "CLAIMED";
+        RefreshRewardGlow(available ? next : -1);
+    }
+
+    private void RefreshRewardGlow(int index)
+    {
+        if (index < 0 || index >= rewardCards.Length || rewardGlowSprite == null ||
+            rewardIcons == null || index >= rewardIcons.Length ||
+            !(rewardIcons[index]?.transform is RectTransform icon))
+        {
+            if (rewardGlowMask != null) rewardGlowMask.gameObject.SetActive(false);
+            return;
+        }
+
+        if (rewardGlow == null)
+        {
+            var mask = new GameObject("Reward Glow Mask", typeof(RectTransform), typeof(RectMask2D));
+            rewardGlowMask = (RectTransform)mask.transform;
+            var glow = new GameObject("Reward Glow", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            var image = glow.GetComponent<Image>();
+            image.sprite = rewardGlowSprite;
+            image.color = new Color(1f, 1f, 1f, 0.6f);
+            image.raycastTarget = false;
+            rewardGlow = image.rectTransform;
+            rewardGlow.SetParent(rewardGlowMask, false);
+        }
+
+        var parent = (RectTransform)icon.parent;
+        rewardGlowMask.SetParent(parent, false);
+        rewardGlowMask.SetAsFirstSibling();
+        rewardGlowMask.anchorMin = new Vector2(0.06f, 0.085f);
+        rewardGlowMask.anchorMax = new Vector2(0.94f, 0.72f);
+        rewardGlowMask.offsetMin = rewardGlowMask.offsetMax = Vector2.zero;
+        Vector2 iconCenter = (icon.anchorMin + icon.anchorMax) * 0.5f;
+        rewardGlow.anchorMin = rewardGlow.anchorMax = new Vector2(
+            Mathf.InverseLerp(rewardGlowMask.anchorMin.x, rewardGlowMask.anchorMax.x, iconCenter.x),
+            Mathf.InverseLerp(rewardGlowMask.anchorMin.y, rewardGlowMask.anchorMax.y, iconCenter.y));
+        rewardGlow.anchoredPosition = icon.anchoredPosition;
+        rewardGlowMask.gameObject.SetActive(true);
     }
 
     private string GetShortRewardLabel(int index)

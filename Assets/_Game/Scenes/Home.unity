@@ -287,8 +287,9 @@ MonoBehaviour:
   - {fileID: 230046}
   - {fileID: 230055}
   - {fileID: 230064}
-  availableColor: {r: 0.4470588, g: 0.5372549, b: 1, a: 1}
-  collectedColor: {r: 0.6117647, g: 0.4784314, b: 1, a: 1}
+  rewardGlowSprite: {fileID: 21300000, guid: a3a8924fb434406fb21283741eeb0f15, type: 3}
+  availableColor: {r: 1, g: 0.958, b: 0.83, a: 1}
+  collectedColor: {r: 0.39, g: 0.37, b: 0.58, a: 1}
   defaultColor: {r: 0.6823529, g: 0.6980392, b: 0.7764706, a: 1}
   settingsPopup: {fileID: 10680}
   musicText: {fileID: 10723}
